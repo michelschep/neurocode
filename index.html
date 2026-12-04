@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NeuroBots Arena</title>
+<style>
+:root{--bg:#0c1016;--card:#151c26;--ink:#e6edf3;--dim:#8b98a8;--acc:#3ee6a8}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 ui-monospace,Menlo,Consolas,monospace;padding:12px}
+main{max-width:1180px;margin:auto}
+h1{font-size:20px;margin:0 0 2px;color:var(--acc)}
+p{margin:0 0 10px;color:var(--dim)}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+button,select{background:var(--card);color:var(--ink);border:1px solid #2b3747;border-radius:8px;padding:9px 12px;font:inherit}
+button.on{background:var(--acc);color:#06251a;border-color:var(--acc)}
+.card{background:var(--card);border-radius:10px;padding:10px;margin:8px 0}
+canvas{display:block;max-width:100%;border-radius:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<h1>NeuroBots Arena<span id="versus"></span></h1>
+<style>#versus{color:var(--ink);font-weight:400}</style>
+<p>Robocode-style tank battles. The green bot is a neural network that learns by evolution.</p>
+<div id="top"><div id="left"><div id="arena"></div>
+<style>#left{flex:1 1 520px;min-width:0}#left #arena{width:100%}#botbtns button{border-width:2px;padding:6px 10px}#botbtns button.sel{background:#2b3747}#botbtns button:disabled{text-decoration:line-through;border-color:#2b3747!important}#conBody{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;margin:0}#tpsNum{width:74px;background:var(--card);color:var(--ink);border:1px solid #2b3747;border-radius:8px;font:inherit;padding:8px}#tps{flex:1 1 140px}button:disabled{opacity:.4}</style>
+<div class="row"><button id="pause">Pause</button><button id="next" disabled>Next turn</button><button id="restart">Restart</button></div>
+<div class="row"><label for="tps">TPS</label><input id="tps" type="range" min="1" max="300" value="30" autocomplete="off"><input id="tpsNum" type="number" min="1" max="600" value="30" aria-label="Turns per second" autocomplete="off"><button id="tpsDef">Default</button></div>
+<div class="row" id="botbtns"></div>
+<div class="card" id="console" hidden><b id="conTitle"></b><div class="row"><button id="tab-console">Console</button><button id="tab-props">Properties</button><button id="tab-events">Events</button></div><pre id="conBody"></pre></div></div>
+<aside class="card" id="side"><b>Melee Elo</b>
+<table class="elo" id="eloMelee"><thead><tr><th>#</th><th>Bot</th><th>Elo</th><th>W</th><th>Games</th><th>Win%</th></tr></thead><tbody></tbody></table>
+<b>1v1 Elo</b>
+<table class="elo" id="eloDuel"><thead><tr><th>#</th><th>Bot</th><th>Elo</th><th>W</th><th>Games</th><th>Win%</th></tr></thead><tbody></tbody></table>
+<small id="eloNote"></small></aside></div>
+<style>#top{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}#side{flex:1 1 300px;margin:0;overflow-x:auto}.elo{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin:8px 0}.elo th,.elo td{text-align:right;padding:4px 3px;border-bottom:1px solid #2b3747}.elo th:nth-child(2),.elo td:nth-child(2){text-align:left}#side small{color:var(--dim)}</style>
+<div class="card" id="match"></div>
+<style>#match{overflow-x:auto}#match .elo{min-width:620px}</style>
+<div class="card" id="statCard"></div>
+<style>#statCard{overflow-x:auto}#statCard .elo{min-width:560px}</style>
+<div class="row">
+<button id="turbo">Turbo: off</button>
+<select id="mode" aria-label="Battle mode"><option value="auto">Auto: melee + random 1v1</option><option value="melee">Melee (all bots)</option><option value="pair">Only 1v1: random pairs</option><option value="pick">Only 1v1: choose bots</option></select>
+<span id="picks" hidden><select id="botA" aria-label="First bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5">WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option></select> vs <select id="botB" aria-label="Second bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5" selected>WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option><option value="clone">NeuroBot clone</option></select></span>
+
+<button id="radar">Radar</button>
+<button id="reset">Reset brain</button>
+</div>
+<div class="card" id="planCard"><b>Training schedule</b>
+<style>#planCard{overflow-x:auto}#planCard tr.now td{color:var(--acc);font-weight:700}#planMin{width:84px;background:#0c1016;color:var(--ink);border:1px solid #2b3747;border-radius:8px;font:inherit;padding:8px}#planBar{width:100%;accent-color:var(--acc)}</style>
+<div class="row"><button id="train" class="on">Background training: on</button></div>
+<div class="row"><label for="planMin">Duration (minutes)</label><input id="planMin" type="number" min="1" max="480" value="10" autocomplete="off"><button id="planGo">Start schedule</button></div>
+<table class="elo"><thead><tr><th>Phase</th><th style="text-align:left">Opponents</th><th>Time</th></tr></thead><tbody id="planRows"></tbody></table>
+<progress id="planBar" max="1" value="0"></progress><div id="planStatus">Not started.</div>
+<table class="elo" id="planBench"></table>
+<small style="color:var(--dim)">Keep this page visible: training stops while the tab is hidden, and the timer waits. The arena runs less smoothly during a scheduled training.</small></div>
+<div class="card" id="backupCard"><b>Brain backups</b>
+<style>#bkList{max-width:100%}</style>
+<div class="row"><select id="bkList" aria-label="Brain backup"></select><button id="bkRestore">Restore</button><button id="bkNow">Back up now</button></div>
+<small style="color:var(--dim)" id="bkStatus">A backup is made when the page opens and before a schedule, reset or restore. The six newest are kept, always including the highest generation.</small></div>
+<div class="card" id="stats">Loading…</div>
+<div class="card" id="editor"><b>Bot editor</b>
+<style>#editor input,#edCode{background:#0c1016;color:var(--ink);border:1px solid #2b3747;border-radius:8px;font:inherit}#editor input{padding:9px 12px;width:200px}#edCode{width:100%;height:340px;padding:10px;font-size:12px;white-space:pre;tab-size:2}#editor pre{white-space:pre-wrap;color:var(--dim);font-size:12px}#edStatus{color:#ffd166;overflow-wrap:anywhere}</style>
+<div class="row"><select id="edBot" aria-label="Bot to view"></select><input id="edName" aria-label="Bot name" maxlength="18"></div>
+<textarea id="edCode" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Bot code"></textarea>
+<div class="row"><button id="edSave">Save bot</button><button id="edTest">Save and fight NeuroBot</button><button id="edDel" hidden>Delete</button></div>
+<div id="edStatus"></div>
+<details><summary>API and helpers</summary><pre>bot: x, y, v, head, gun, radar, heat, e (energy), id, hitWall
+bot.tgt:   {id, x, y, v, head, e, time} last scan, or null
+bot.seen:  all scanned enemies by id
+bot.fired: {time, p, x, y} detected enemy shot (energy drop)
+bot.hitBy: {time} last time you were hit
+bot.log(text)  print to the bot console
+sim: time, rnd() (0..1), bots[id].alive
+Return [throttle, bodyTurn, gunTurn, firePower, radarTurn]
+Leave radarTurn out for radar auto-lock.
+Angles are radians, 0 = right, clockwise. Arena 800 x 600.
+
+aim(bot, tgt, power, lead)  gun error to target (radians)
+turnTo(angle, maxPerTurn)   angle to -1..1
+drive(bot, heading, speed)  returns [throttle, bodyTurn]
+smooth(x, y, heading, dir)  wall smoothing, dir 1 or -1
+wrap(angle), clamp(v, a, b), D (degrees to radians), W, H, R
+
+If a bot with an endless loop freezes the page, open it with #safe
+behind the address and delete the bot.</pre></details></div>
+<div class="card" id="export"><b>Export NeuroBot: C# (Robocode Tank Royale) or JavaScript</b>
+<style>#csCode{width:100%;height:260px;background:#0c1016;color:var(--ink);border:1px solid #2b3747;border-radius:8px;padding:10px;font:12px ui-monospace,monospace;white-space:pre}</style>
+<div class="row"><button id="csMake">Export current NeuroBot</button><select id="csFile" aria-label="Export file"></select><button id="csCopy">Copy file</button></div>
+<div id="csNote" style="color:var(--dim)">Make a folder named NeuroBot, save the files in it and add its parent folder as a bot directory in the Robocode GUI. Needs the .NET 8 SDK. NeuroBot.js is for the bot editor on this page.</div>
+<textarea id="csCode" readonly spellcheck="false" aria-label="Exported file content" hidden></textarea></div>
+<div class="card"><div>Fitness per generation (<span style="color:#3ee6a8">best</span> / <span style="color:#6aa8ff">average</span>)</div><div id="chart"></div></div>
+<div class="card"><div>Champion brain (live)</div><div id="brain"></div></div>
+<p>Based on <a href="https://robocode.dev/articles/physics.html" style="color:#3ee6a8">Robocode Tank Royale</a> physics, collisions and scoring. Melee and chosen duels run 10 rounds; Auto and random 1v1 switch bots after every round. The network controls its own radar; the scripted bots use an auto-lock. WaveSurfer, GF Gunner and MinRisk are simplified takes on RoboWiki strategies, not ports. Simplified: inactivity drains energy after 450 turns without damage, and there is no disabled state.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.1/beautify.min.js"></script>
+<script type="text/plain" id="csTpl">
+using System;
+using System.Collections.Generic;
+using Robocode.TankRoyale.BotApi;
+using Robocode.TankRoyale.BotApi.Events;
+
+// NeuroBot, exported from NeuroBots Arena (generation __GEN__).
+// Network: 18 inputs, 12 hidden, 5 outputs (tanh).
+public class NeuroBot : Bot
+{
+    private const int Inputs = 18, Hidden = 12, Outputs = 5;
+
+    private static readonly double[] W =
+    {
+__WEIGHTS__
+    };
+
+    // Arena coordinates: y points down and angles are clockwise radians.
+    private sealed record Target(int Id, double X, double Y, double V, double Head, double Energy, int Turn);
+
+    private Target? _target;
+    private int _shotTurn = -1000;
+    private readonly Dictionary<int, int> _hurtAt = new();
+
+    private static void Main() => new NeuroBot().Start();
+
+    public override void Run()
+    {
+        _target = null;
+        _shotTurn = -1000;
+        _hurtAt.Clear();
+        while (IsRunning)
+        {
+            Think();
+            Go();
+        }
+    }
+
+    public override void OnScannedBot(ScannedBotEvent e)
+    {
+        var seen = new Target(e.ScannedBotId, e.X, ArenaHeight - e.Y, e.Speed, -ToRad(e.Direction), e.Energy, TurnNumber);
+        var old = _target;
+
+        if (old != null && old.Id != seen.Id && TurnNumber - old.Turn <= 2 && Distance(old) <= Distance(seen))
+            return;
+
+        if (old != null && old.Id == seen.Id && TurnNumber - old.Turn <= 2
+            && TurnNumber - _hurtAt.GetValueOrDefault(seen.Id, -1000) > 2)
+        {
+            var drop = old.Energy - seen.Energy;
+            if (drop >= 0.099 && drop <= 3.001) _shotTurn = TurnNumber;
+        }
+
+        _target = seen;
+    }
+
+    public override void OnBulletHit(BulletHitBotEvent e) => _hurtAt[e.VictimId] = TurnNumber;
+
+    public override void OnBotDeath(BotDeathEvent e)
+    {
+        if (_target?.Id == e.VictimId) _target = null;
+    }
+
+    public void Think()
+    {
+        double x = X, y = ArenaHeight - Y;
+        double head = -ToRad(Direction), gun = -ToRad(GunDirection), radar = -ToRad(RadarDirection);
+        var t = _target;
+        double age = 99, d = 800, gunError = 0, bodyBearing = 0, lateral = 0, approach = 0, enemyEnergy = 100, radarError = 0;
+
+        if (t != null)
+        {
+            age = TurnNumber - t.Turn + 1;
+            var a = Math.Atan2(t.Y - y, t.X - x);
+            d = Distance(t);
+            gunError = Wrap(a - gun);
+            bodyBearing = Wrap(a - head);
+            radarError = Wrap(a - radar);
+            lateral = t.V * Math.Sin(t.Head - a) / 8;
+            approach = t.V * Math.Cos(t.Head - a) / 8;
+            enemyEnergy = t.Energy;
+        }
+
+        double[] input =
+        {
+            gunError / Math.PI, Math.Tanh(gunError * 6), Math.Sin(bodyBearing), Math.Cos(bodyBearing),
+            d / 600, lateral, approach, Speed / 8, GunHeat > 0 ? 0 : 1, Energy / 100, enemyEnergy / 100,
+            Wall(x, y, head), Wall(x, y, head + Math.PI), Wall(x, y, head + Math.PI / 2),
+            Math.Min(1, age / 20), Math.Sin(TurnNumber / 12.0),
+            t != null ? Math.Tanh(radarError * 4) : 0,
+            Math.Max(0, 1 - (TurnNumber - _shotTurn + 1) / 30.0)
+        };
+
+        var o = Evaluate(input);
+
+        // Tank Royale turns are counter-clockwise, hence the minus signs.
+        TargetSpeed = o[0] * 8;
+        TurnRate = -o[1] * (10 - 0.75 * Math.Abs(Speed));
+        GunTurnRate = -o[2] * 20;
+        RadarTurnRate = -o[4] * 45;
+
+        if (o[3] > 0 && GunHeat <= 0 && Energy > 0.2)
+            SetFire(Math.Min(0.1 + o[3] * 2.9, Energy - 0.1));
+    }
+
+    private static double[] Evaluate(double[] input)
+    {
+        var k = 0;
+        var hidden = new double[Hidden];
+        for (var h = 0; h < Hidden; h++)
+        {
+            var sum = W[k++];
+            for (var i = 0; i < Inputs; i++) sum += W[k++] * input[i];
+            hidden[h] = Math.Tanh(sum);
+        }
+
+        var output = new double[Outputs];
+        for (var n = 0; n < Outputs; n++)
+        {
+            var sum = W[k++];
+            for (var h = 0; h < Hidden; h++) sum += W[k++] * hidden[h];
+            output[n] = Math.Tanh(sum);
+        }
+
+        return output;
+    }
+
+    private double Distance(Target t) => Math.Sqrt(Math.Pow(t.X - X, 2) + Math.Pow(t.Y - (ArenaHeight - Y), 2));
+
+    private double Wall(double x, double y, double angle)
+    {
+        double c = Math.Cos(angle), s = Math.Sin(angle);
+        var tx = c > 0 ? (ArenaWidth - x) / c : c < 0 ? -x / c : 1e4;
+        var ty = s > 0 ? (ArenaHeight - y) / s : s < 0 ? -y / s : 1e4;
+        return Math.Min(1, Math.Min(tx, ty) / 250);
+    }
+
+    private static double ToRad(double degrees) => degrees * Math.PI / 180;
+
+    private static double Wrap(double a)
+    {
+        a %= 2 * Math.PI;
+        if (a > Math.PI) a -= 2 * Math.PI;
+        if (a < -Math.PI) a += 2 * Math.PI;
+        return a;
+    }
+}
+</script>
+<script id="sim">
+const W=800,H=600,R=18,PI2=Math.PI*2,D=Math.PI/180;
+const NI=18,NH=12,NO=5,NW=(NI+1)*NH+(NH+1)*NO;
+const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+const wrap=a=>{a%=PI2;if(a>Math.PI)a-=PI2;if(a<-Math.PI)a+=PI2;return a};
+function rng(s){return()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(PI2*Math.random());
+
+class Net{
+  constructor(w){this.w=w||Float32Array.from({length:NW},()=>gauss()*.6);this.i=new Float32Array(NI);this.h=new Float32Array(NH);this.o=new Float32Array(NO)}
+  run(inp){this.i.set(inp);let k=0;const w=this.w;
+    for(let h=0;h<NH;h++){let s=w[k++];for(let i=0;i<NI;i++)s+=w[k++]*inp[i];this.h[h]=Math.tanh(s)}
+    for(let o=0;o<NO;o++){let s=w[k++];for(let h=0;h<NH;h++)s+=w[k++]*this.h[h];this.o[o]=Math.tanh(s)}
+    return this.o}
+}
+
+/* A brain returns [throttle, bodyTurn, gunTurn, firePower, radarTurn?], throttle/turns in -1..1; no radarTurn = auto lock */
+function neural(net){const inp=new Float32Array(NI);return(b,s)=>{
+  const t=b.tgt,age=t?s.time-t.time:99;
+  let d=800,bg=0,bb=0,lat=0,adv=0,en=100;
+  if(t){const dx=t.x-b.x,dy=t.y-b.y,a=Math.atan2(dy,dx);d=Math.hypot(dx,dy);bg=wrap(a-b.gun);bb=wrap(a-b.head);lat=t.v*Math.sin(t.head-a)/8;adv=t.v*Math.cos(t.head-a)/8;en=t.e}
+  const wall=a=>{const c=Math.cos(a),n=Math.sin(a);const tx=c>0?(W-b.x)/c:c<0?-b.x/c:1e4,ty=n>0?(H-b.y)/n:n<0?-b.y/n:1e4;return Math.min(1,Math.min(tx,ty)/250)};
+  inp.set([bg/Math.PI,Math.tanh(bg*6),Math.sin(bb),Math.cos(bb),d/600,lat,adv,b.v/8,b.heat>0?0:1,b.e/100,en/100,wall(b.head),wall(b.head+Math.PI),wall(b.head+Math.PI/2),Math.min(1,age/20),Math.sin(s.time/12),t?Math.tanh(wrap(Math.atan2(t.y-b.y,t.x-b.x)-b.radar)*4):0,b.fired?Math.max(0,1-(s.time-b.fired.time)/30):0]);
+  const o=net.run(inp);
+  return[o[0],o[1],o[2],o[3]>0?.1+o[3]*2.9:0,o[4]]}}
+
+function aim(b,t,p,lead){let x=t.x,y=t.y;if(lead){const n=Math.hypot(x-b.x,y-b.y)/(20-3*p);x=clamp(x+Math.cos(t.head)*t.v*n,R,W-R);y=clamp(y+Math.sin(t.head)*t.v*n,R,H-R)}return wrap(Math.atan2(y-b.y,x-b.x)-b.gun)}
+const turnTo=(a,max)=>clamp(a/max,-1,1);
+const SCRIPTS=[
+ {name:'Sitting Duck',col:'#d9c35b',fn:()=>()=>[0,0,0,0]},
+ {name:'Spinner',col:'#c97bff',fn:()=>(b)=>{const t=b.tgt;if(!t)return[.6,.7,1,0];const a=aim(b,t,1,false);return[.6,.7,turnTo(a,20*D),Math.abs(a)<.1?1:0]}},
+ {name:'Rammer',col:'#ff6b5e',fn:()=>(b)=>{const t=b.tgt;if(!t)return[0,0,1,0];const bb=wrap(Math.atan2(t.y-b.y,t.x-b.x)-b.head),a=aim(b,t,2,false),d=Math.hypot(t.x-b.x,t.y-b.y);return[1,turnTo(bb,10*D),turnTo(a,20*D),d<150&&Math.abs(a)<.15?3:0]}},
+ {name:'Wall Hugger',col:'#6aa8ff',fn:()=>{let side=0;return(b)=>{const g=[[W-50,50],[W-50,H-50],[50,H-50],[50,50]][side];if(Math.hypot(g[0]-b.x,g[1]-b.y)<60)side=(side+1)%4;const bb=wrap(Math.atan2(g[1]-b.y,g[0]-b.x)-b.head),t=b.tgt,a=t?aim(b,t,1.5,false):1;return[Math.abs(bb)<.8?.8:.2,turnTo(bb,8*D),turnTo(a,20*D),t&&Math.abs(a)<.08?1.5:0]}}},
+ {name:'Strafer',col:'#ff9f43',fn:()=>{let dir=1;return(b,s)=>{if(s.rnd()<.03||b.hitWall)dir=-dir;const t=b.tgt;if(!t)return[dir,0,1,0];const bb=wrap(Math.atan2(t.y-b.y,t.x-b.x)-b.head+Math.PI/2),a=aim(b,t,1.2,true);return[dir,turnTo(bb,8*D),turnTo(a,20*D),Math.abs(a)<.08?1.2:0]}}}
+];
+
+/* Advanced bots: simplified takes on RoboWiki strategies */
+const BINS=31,mea=sp=>Math.asin(8/sp),gfIndex=g=>clamp(Math.round((g+1)/2*(BINS-1)),0,BINS-1);
+function peak(bins){let k=15,best=-1;for(let i=0;i<BINS;i++){const v=bins[i]+.5*((bins[i-1]||0)+(bins[i+1]||0));if(v>best+1e-9){best=v;k=i}}return best>0?k/(BINS-1)*2-1:0}
+/* drive towards a heading, forwards or backwards, whichever needs less turning */
+function drive(b,ang,speed){let a=wrap(ang-b.head),d=1;if(Math.abs(a)>Math.PI/2){a=wrap(a+Math.PI);d=-1}return[d*speed,turnTo(a,8*D)]}
+function smooth(x,y,ang,o){for(let i=0;i<24;i++){const px=x+Math.cos(ang)*110,py=y+Math.sin(ang)*110;if(px>30&&px<W-30&&py>30&&py<H-30)break;ang+=o*.15}return ang}
+function gfGun(mem){const waves=[];return(b,s)=>{const t=b.tgt;if(!t)return[0,0];
+  const dist=Math.hypot(t.x-b.x,t.y-b.y),abs=Math.atan2(t.y-b.y,t.x-b.x),lat=t.v*Math.sin(t.head-abs),p=dist<150?3:Math.min(1.7,b.e/8),sp=20-3*p;
+  const seg=t.id+':'+(Math.abs(lat)<2?0:Math.abs(lat)<6?1:2)+(dist<300?'n':'f'),dir=lat<0?-1:1,bins=mem[seg]||(mem[seg]=new Array(BINS).fill(0));
+  for(let i=waves.length-1;i>=0;i--){const w=waves[i];if(w.id!==t.id)continue;if((s.time-w.time)*w.sp>=Math.hypot(t.x-w.x,t.y-w.y)){w.bins[gfIndex(wrap(Math.atan2(t.y-w.y,t.x-w.x)-w.abs)/mea(w.sp)*w.dir)]++;waves.splice(i,1)}else if(s.time-w.time>100)waves.splice(i,1)}
+  if(s.time-t.time<2)waves.push({id:t.id,x:b.x,y:b.y,abs,sp,dir,time:s.time,bins});
+  const a=wrap(abs+dir*peak(bins)*mea(sp)-b.gun);return[turnTo(a,20*D),Math.abs(a)<.07?p:0]}}
+function waveSurfer(mem){const danger=mem.danger||(mem.danger=Array.from({length:BINS},(_,i)=>{const g=i/(BINS-1)*2-1;return Math.exp(-g*g*40)+.6*Math.exp(-(g-.7)*(g-.7)*25)}));
+  const gun=gfGun(mem.gun||(mem.gun={}));let waves=[],seenShot=-1,seenHit=-1,orbit=1;
+  return(b,s)=>{const f=b.fired;
+    if(f&&f.time!==seenShot){seenShot=f.time;const abs=Math.atan2(b.y-f.y,b.x-f.x),lat=b.v*Math.sin(b.head-abs);waves.push({x:f.x,y:f.y,sp:20-3*f.p,time:f.time-1,abs,dir:lat<0?-1:1})}
+    const h=b.hitBy;if(h&&h.time!==seenHit){seenHit=h.time;const w=waves.find(w=>Math.abs((h.time-w.time)*w.sp-Math.hypot(b.x-w.x,b.y-w.y))<45);if(w){const k=gfIndex(wrap(Math.atan2(b.y-w.y,b.x-w.x)-w.abs)/mea(w.sp)*w.dir);for(let i=0;i<BINS;i++)danger[i]+=2/(1+(i-k)*(i-k))}}
+    waves=waves.filter(w=>(s.time-w.time)*w.sp<Math.hypot(b.x-w.x,b.y-w.y)+20);
+    const t=b.tgt,[gt,fp]=gun(b,s);if(!t)return[0,0,1,0];
+    const w=waves.slice().sort((p,q)=>(Math.hypot(b.x-p.x,b.y-p.y)-(s.time-p.time)*p.sp)/p.sp-(Math.hypot(b.x-q.x,b.y-q.y)-(s.time-q.time)*q.sp)/q.sp)[0];
+    const c=w||t,from=Math.atan2(b.y-c.y,b.x-c.x),far=Math.hypot(b.x-c.x,b.y-c.y)<250?.35:-.05;
+    const heading=o=>smooth(b.x,b.y,from+o*(Math.PI/2-far),o);
+    if(w){let best=1e9,pick=[orbit,8];for(const[o,spd]of[[1,8],[-1,8],[orbit,0]]){let x=b.x,y=b.y,v=Math.abs(b.v);const flip=o!==orbit;if(flip)v=-v;
+        for(let n=1;n<60;n++){v=spd?Math.min(8,v+(v<0?2:1)):Math.max(0,v-2);const a=smooth(x,y,Math.atan2(y-w.y,x-w.x)+o*(Math.PI/2-far),o);x=clamp(x+Math.cos(a)*v,R,W-R);y=clamp(y+Math.sin(a)*v,R,H-R);if((s.time+n-w.time)*w.sp>=Math.hypot(x-w.x,y-w.y))break}
+        const d=danger[gfIndex(wrap(Math.atan2(y-w.y,x-w.x)-w.abs)/mea(w.sp)*w.dir)];if(d<best){best=d;pick=[o,spd]}}
+      orbit=pick[0];const[th,bt]=drive(b,heading(orbit),pick[1]/8);return[th,bt,gt,fp]}
+    const[th,bt]=drive(b,heading(orbit),1);return[th,bt,gt,fp]}}
+function minRisk(){let goal=null,last=[];return(b,s)=>{const foes=Object.values(b.seen).filter(f=>s.bots[f.id].alive&&s.time-f.time<120),t=b.tgt;
+  const risk=(x,y)=>{let r=0;for(const f of foes){const dx=f.x-x,dy=f.y-y,d2=dx*dx+dy*dy+100;r+=(f.e+30)/100/d2*(1+Math.abs(Math.cos(Math.atan2(y-b.y,x-b.x)-Math.atan2(dy,dx))))}
+    for(const[cx,cy]of[[0,0],[W,0],[0,H],[W,H]])r+=.3/((cx-x)**2+(cy-y)**2+100);for(const[px,py]of last)r+=.08/((px-x)**2+(py-y)**2+400);return r};
+  if(s.time%15===0){last.push([b.x,b.y]);if(last.length>5)last.shift()}
+  if(!goal||Math.hypot(goal[0]-b.x,goal[1]-b.y)<25||s.time%12===0){let best=goal?risk(...goal)*.9:1e9;for(let i=0;i<24;i++){const a=i/24*PI2,r=90+s.rnd()*110,x=clamp(b.x+Math.cos(a)*r,35,W-35),y=clamp(b.y+Math.sin(a)*r,35,H-35),v=risk(x,y);if(v<best){best=v;goal=[x,y]}}}
+  const[th,bt]=drive(b,Math.atan2(goal[1]-b.y,goal[0]-b.x),1);
+  if(!t)return[th,bt,1,0];const p=Math.hypot(t.x-b.x,t.y-b.y)<200?2.4:1.2,a=aim(b,t,p,true);return[th,bt,turnTo(a,20*D),Math.abs(a)<.1?p:0]}}
+SCRIPTS.push(
+ {name:'WaveSurfer',col:'#ff6ec7',fn:(m={})=>waveSurfer(m)},
+ {name:'GF Gunner',col:'#4de1ff',fn:(m={})=>{const gun=gfGun(m);let dir=1;return(b,s)=>{const t=b.tgt,[gt,fp]=gun(b,s);if(!t)return[0,0,1,0];if(s.rnd()<.05||b.hitWall)dir=-dir;const o=dir,[th,bt]=drive(b,smooth(b.x,b.y,Math.atan2(b.y-t.y,b.x-t.x)+o*Math.PI/2,o),1);return[th,bt,gt,fp]}}},
+ {name:'MinRisk',col:'#b8f35a',fn:()=>minRisk()});
+
+class Sim{
+  constructor(specs,seed){this.rnd=rng(seed);this.time=0;this.limit=2000;this.lastHit=0;this.lastGiven=false;this.bullets=[];this.fx=[];
+    this.bots=specs.map((s,i)=>{let x,y,n=0;do{x=60+this.rnd()*(W-120);y=60+this.rnd()*(H-120)}while(n++<30&&this._near(specs,x,y));
+      const h=this.rnd()*PI2;const b={id:i,name:s.name,col:s.col,ai:s.ai,x,y,v:0,head:h,gun:h,radar:h,prevRadar:h,heat:3,e:100,alive:true,tgt:null,dealt:0,taken:0,aimSum:0,aimN:0,hitWall:false,dist:0,died:0,rcmd:undefined,seen:{},fired:null,hitBy:null,hurtAt:-9,carry:0,scans:0,sc:{bullet:0,bulletBonus:0,survival:0,last:0,ram:0,ramBonus:0},dmgTo:{},shots:0,hits:0,miss:0,kills:0,walls:0};(this._placed||(this._placed=[])).push(b);return b})}
+  _near(_,x,y){return(this._placed||[]).some(o=>Math.hypot(o.x-x,o.y-y)<200)}
+  hurt(b,d,by,ram){if(!b.alive)return 0;const real=Math.min(d,b.e);b.e-=d;if(d>.5)b.hurtAt=this.time;b.taken+=real;
+    if(by){by.dmgTo[b.id]=(by.dmgTo[b.id]||0)+real;by.sc[ram?'ram':'bullet']+=ram?2*real:real;this.lastHit=this.time}
+    if(b.e<=1e-9){b.alive=false;b.e=0;b.died=this.time;this.ev(b,'Died');if(by)this.ev(by,'Killed '+b.name);this.fx.push({x:b.x,y:b.y,t:0,r:60});
+      if(by){by.kills++;by.sc[ram?'ramBonus':'bulletBonus']+=(ram?.3:.2)*by.dmgTo[b.id]}
+      const left=this.bots.filter(o=>o.alive);for(const o of left)o.sc.survival+=50;
+      if(left.length===1&&!this.lastGiven){this.lastGiven=true;left[0].sc.last+=10*(this.bots.length-1)}}
+    return real}
+  ev(b,m){const l=this.log&&this.log[b.id];if(l){l.push(this.time+'  '+m);if(l.length>200)l.shift()}}
+  total(b){return Object.values(b.sc).reduce((a,v)=>a+v,0)}
+  get over(){return this.bots.filter(b=>b.alive).length<2||this.time>=this.limit}
+  step(){this.time++;const live=this.bots.filter(b=>b.alive);
+    for(const b of live){if(!b.alive)continue;const [th,bt,gt,fp,rt]=b.ai(b,this);b.rcmd=rt;b.hitWall=false;
+      if(fp>0&&b.heat<=0&&b.e>.2){const p=Math.min(clamp(fp,.1,3),b.e-.1);b.e-=p;b.heat=1+p/5;b.shots++;this.ev(b,'Fired bullet, power '+p.toFixed(1));const s=20-3*p;this.bullets.push({o:b,p,x:b.x+Math.cos(b.gun)*24,y:b.y+Math.sin(b.gun)*24,vx:Math.cos(b.gun)*s,vy:Math.sin(b.gun)*s})}
+      b.heat=Math.max(0,b.heat-.1);
+      const turn=clamp(bt,-1,1)*(10-.75*Math.abs(b.v))*D,g=clamp(gt,-1,1)*20*D;
+      b.head=wrap(b.head+turn);b.gun=wrap(b.gun+turn+g);b.carry=turn+g;
+      const want=clamp(th,-1,1)*8;const dv=want-b.v;const lim=Math.abs(want)<Math.abs(b.v)||want*b.v<0?2:1;b.v+=clamp(dv,-lim,lim);
+      b.x+=Math.cos(b.head)*b.v;b.y+=Math.sin(b.head)*b.v;b.dist+=Math.abs(b.v);
+      if(b.x<R||b.x>W-R||b.y<R||b.y>H-R){b.x=clamp(b.x,R,W-R);b.y=clamp(b.y,R,H-R);b.hitWall=true;if(Math.abs(b.v)>.5){b.walls++;this.ev(b,'Hit wall')}this.hurt(b,Math.max(Math.abs(b.v)/2-1,0));b.v=0}}
+    for(let i=0;i<live.length;i++)for(let j=i+1;j<live.length;j++){const a=live[i],c=live[j];if(!a.alive||!c.alive)continue;const dx=c.x-a.x,dy=c.y-a.y,d=Math.hypot(dx,dy)||1;if(d<R*2){
+      const am=a.v*(Math.cos(a.head)*dx+Math.sin(a.head)*dy)>0,cm=c.v*(Math.cos(c.head)*dx+Math.sin(c.head)*dy)<0,ca=c.v*(Math.cos(c.head)*dx+Math.sin(c.head)*dy)>0,aa=a.v*(Math.cos(a.head)*dx+Math.sin(a.head)*dy)<0;
+      const k=(R*2-d)/2/d;a.x=clamp(a.x-dx*k,R,W-R);a.y=clamp(a.y-dy*k,R,H-R);c.x=clamp(c.x+dx*k,R,W-R);c.y=clamp(c.y+dy*k,R,H-R);
+      if(am)this.ev(a,'Rammed '+c.name);if(cm)this.ev(c,'Rammed '+a.name);if(!aa)a.v=0;if(!ca)c.v=0;this.hurt(c,.6,am?a:null,true);this.hurt(a,.6,cm?c:null,true)}}
+    const bl=this.bullets;for(let i=0;i<bl.length;i++)for(let j=i+1;j<bl.length;j++){const p=bl[i],q=bl[j];if(p.dead||q.dead||p.o===q.o)continue;const dx=q.x-p.x,dy=q.y-p.y,vx=q.vx-p.vx,vy=q.vy-p.vy,u=clamp(-(dx*vx+dy*vy)/(vx*vx+vy*vy||1),0,1);if(Math.hypot(dx+vx*u,dy+vy*u)<5){p.dead=q.dead=true;this.fx.push({x:q.x,y:q.y,t:0,r:10})}}
+    for(const q of this.bullets){if(q.dead)continue;const ox=q.x,oy=q.y;q.x+=q.vx;q.y+=q.vy;const l=q.vx*q.vx+q.vy*q.vy;
+      for(const b of this.bots){if(!b.alive||b===q.o)continue;const u=clamp(((b.x-ox)*q.vx+(b.y-oy)*q.vy)/l,0,1);if(Math.hypot(ox+q.vx*u-b.x,oy+q.vy*u-b.y)<R){const real=this.hurt(b,4*q.p+2*Math.max(q.p-1,0),q.o);q.o.dealt+=real;q.o.hits++;b.hitBy={time:this.time};this.ev(b,'Hit by bullet from '+q.o.name+' (-'+real.toFixed(1)+')');this.ev(q.o,'Bullet hit '+b.name);if(q.o.alive)q.o.e+=3*q.p;q.dead=true;this.fx.push({x:b.x,y:b.y,t:0,r:22});break}}
+      if(!q.dead&&(q.x<0||q.x>W||q.y<0||q.y>H)){q.dead=true;q.o.miss++}}
+    this.bullets=this.bullets.filter(q=>!q.dead);
+    if(this.time-this.lastHit>450)for(const b of this.bots)if(b.alive)this.hurt(b,.1);
+    for(const b of this.bots){if(!b.alive)continue;const t=b.tgt;if(t&&!this.bots[t.id].alive)b.tgt=null;
+      let spin;if(b.rcmd!==undefined)spin=clamp(b.carry+clamp(b.rcmd,-1,1)*45*D,-75*D,75*D);
+      else{let want=45*D+b.carry;const melee=this.bots.length>2&&this.time%40<8;
+        if(b.tgt&&!melee&&this.time-b.tgt.time<3){const a=wrap(Math.atan2(b.tgt.y-b.y,b.tgt.x-b.x)-b.radar);want=a+(a<0?-1:1)*.25}
+        spin=b.carry+clamp(want-b.carry,-45*D,45*D)}
+      b.prevRadar=b.radar;b.radar=wrap(b.radar+spin);let best=null,bd=1200;const prev=b.tgt;
+      for(const o of this.bots){if(o===b||!o.alive)continue;const a=wrap(Math.atan2(o.y-b.y,o.x-b.x)-b.prevRadar),d=Math.hypot(o.x-b.x,o.y-b.y);
+        if((spin>=0?a>=-.03&&a<=spin+.03:a<=.03&&a>=spin-.03)&&d<1200){b.seen[o.id]={id:o.id,x:o.x,y:o.y,e:o.e,time:this.time};if(d<bd){bd=d;best=o}}}
+      if(best&&prev&&prev.id===best.id&&this.time-prev.time<=2&&this.time-best.hurtAt>2){const drop=prev.e-best.e;if(drop>=.099&&drop<=3.001)b.fired={time:this.time,p:drop,x:prev.x,y:prev.y}}
+      if(best&&(!prev||prev.id!==best.id))this.ev(b,'Scanned '+best.name);
+      if(best)b.tgt={id:best.id,x:best.x,y:best.y,v:best.v,head:best.head,e:best.e,time:this.time};
+      if(b.tgt&&this.time-b.tgt.time<3)b.scans++;
+      if(b.tgt){const c=Math.cos(wrap(Math.atan2(b.tgt.y-b.y,b.tgt.x-b.x)-b.gun));b.aimSum+=Math.pow((c+1)/2,8);b.aimN++}}}
+}
+
+const POP=60;
+class Evo{
+  constructor(saved){this.gen=1;this.hist=[];this.champ=saved?new Net(Float32Array.from(saved.w)):new Net();if(saved){this.gen=saved.gen;this.hist=saved.hist}
+    this.pop=Array.from({length:POP},(_,i)=>saved?(i?this.mutate(this.champ.w,this.champ.w):new Net(this.champ.w.slice())):new Net());this.rival=this.champ;this.newGen()}
+  newGen(){this.idx=0;this.fit=[];const s=(Math.random()*1e9)|0;
+    if(this.pool){const bag=[...this.pool.pool].sort(()=>Math.random()-.5);this.matches=[0,1,2,3].map(i=>[bag[i%bag.length],s+i]);this.matches.push([this.pool.self?'self':bag[4%bag.length],s+4]);return}
+    this.matches=[[0,s],[1+(this.gen%4),s+1],[4,s+2],[this.gen>30?5+(this.gen%3):1+((this.gen+2)%4),s+3],[this.gen>25?'self':2,s+4]]}
+  score(net,[opp,seed]){const o=opp==='self'?{name:'Rival',col:'#fff',ai:neural(new Net(this.rival.w))}:{...SCRIPTS[opp],ai:SCRIPTS[opp].fn()};
+    const sim=new Sim([{name:'NN',col:'#3ee6a8',ai:neural(net)},o],seed);sim.limit=900;while(!sim.over)sim.step();const[me,en]=sim.bots;
+    let f=me.dealt*1.5-me.taken*.5+(me.aimN?me.aimSum/me.aimN:0)*60+Math.min(me.dist,1500)/100+me.scans/Math.max(1,me.died||sim.time)*60;
+    if(me.alive&&!en.alive)f+=80+(900-sim.time)/10;return f}
+  work(){const n=this.pop[this.idx];this.fit.push(this.matches.reduce((s,m)=>s+this.score(n,m),0)/this.matches.length);if(++this.idx===POP){this.breed();return true}return false}
+  mutate(a,b){const s=Math.max(.08,.35*Math.pow(.99,this.gen));const w=new Float32Array(NW);for(let i=0;i<NW;i++){w[i]=Math.random()<.5?a[i]:b[i];if(Math.random()<.12)w[i]+=gauss()*s;if(Math.random()<.003)w[i]=gauss()}return new Net(w)}
+  breed(){const r=this.pop.map((n,i)=>({n,f:this.fit[i]})).sort((a,b)=>b.f-a.f);this.champ=r[0].n;
+    this.hist.push([r[0].f,this.fit.reduce((a,b)=>a+b)/POP]);if(this.hist.length>300)this.hist.shift();
+    const pick=()=>{let b=POP;for(let i=0;i<4;i++)b=Math.min(b,Math.random()*POP|0);return r[b].n.w};
+    const next=r.slice(0,5).map(x=>x.n);while(next.length<POP-3)next.push(this.mutate(pick(),pick()));while(next.length<POP)next.push(new Net());
+    this.pop=next;this.gen++;if(this.gen%10===0)this.rival=this.champ;this.newGen()}
+}
+
+class League{
+  constructor(saved){this.t={};for(const n of new Set(['NeuroBot',...SCRIPTS.map(x=>x.name),...Object.keys(saved||{})]))this.add(n,saved&&saved[n])}
+  add(n,old){if(Object.hasOwn(this.t,n))return;const r=this.t[n]={elo:1000,w:0,g:0,sg:0,shots:0,hits:0,miss:0,dmg:0,taken:0,kills:0,walls:0,...old};for(const k of Object.keys(r))r[k]=Number(r[k])||(k==='elo'?1000:0)}
+  record(bots){if(bots.some(b=>!Object.hasOwn(this.t,b.name)))return;const place=b=>b.alive?1e9:b.died,d=bots.map(()=>0),k=24/(bots.length-1);
+    bots.forEach((a,i)=>bots.forEach((b,j)=>{if(i===j)return;const sc=place(a)>place(b)?1:place(a)<place(b)?0:.5,ex=1/(1+Math.pow(10,(this.t[b.name].elo-this.t[a.name].elo)/400));d[i]+=k*(sc-ex)}));
+    const alive=bots.filter(b=>b.alive);bots.forEach((b,i)=>{const r=this.t[b.name];r.elo+=d[i];r.g++;r.sg++;for(const k of ['shots','hits','miss','kills','walls','taken'])r[k]+=b[k];r.dmg+=b.dealt;if(alive.length===1&&alive[0]===b)r.w++})}
+}
+</script>
+<script>
+const $=id=>document.getElementById(id),KEY='neurobots-v3';
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+let evo=new Evo(saved),training=true,turbo=false,showRadar=false,battle,brainNet,wait=0;
+/* ---- Bot editor ---- */
+const BUILTIN=SCRIPTS.length,BKEY=KEY+'-bots',COLORS=['#ffffff','#ffd166','#f78fb3','#7bed9f','#a29bfe','#ff7f50','#70a1ff','#e1b12c'];
+const SAFE=location.hash==='#safe';
+let custom={t:0,list:[]},botsRef=null,editorError='';
+const TEMPLATE=`// Runs once per round. "mem" survives between rounds.
+let dir = 1;
+
+// Called every turn. Return [throttle, bodyTurn, gunTurn, firePower]
+// throttle and turns: -1..1, firePower: 0 (hold) or 0.1..3
+return (bot, sim) => {
+  if (bot.hitWall || bot.hitBy?.time === sim.time - 1) dir = -dir;
+
+  const t = bot.tgt;                 // last radar scan, or null
+  if (!t) return [dir, 0.5, 1, 0];
+
+  const side = Math.atan2(t.y - bot.y, t.x - bot.x) + Math.PI / 2;
+  const [throttle, turn] = drive(bot, smooth(bot.x, bot.y, side, 1), dir);
+
+  const err = aim(bot, t, 2, true);  // linear targeting
+  return [throttle, turn, turnTo(err, 20 * D), Math.abs(err) < 0.1 ? 2 : 0];
+};`;
+const pretty=c=>window.js_beautify?js_beautify(c,{indent_size:2}):c;
+function sourceOf(i){const s=SCRIPTS[i];if(s.custom)return s.code;const n=s.name,f=s.fn.toString();
+  const c=n==='WaveSurfer'?`${gfGun}\n\n${waveSurfer}\n\nreturn waveSurfer(mem);`:n==='GF Gunner'?`${gfGun}\n\nreturn (${f})(mem);`:n==='MinRisk'?`${minRisk}\n\nreturn minRisk();`:`return (${f})(mem);`;return pretty(c)}
+function compile(code){let msg='';const h=e=>{msg=e.message;e.preventDefault()};window.__bot=null;window.addEventListener('error',h);
+  const el=document.createElement('script');el.textContent='window.__bot=function(mem){\n'+code+'\n}';document.body.append(el);el.remove();window.removeEventListener('error',h);
+  if(!window.__bot)throw new Error(msg||'Syntax error');return window.__bot}
+function botError(name,e){const m=name+': '+e.message;if(m!==editorError){editorError=m;$('edStatus').textContent=m}}
+function userFn(factory,name){return(mem={})=>{let tick;try{tick=factory(mem);if(typeof tick!=='function')throw new Error('The code must return a function (bot, sim) => [...]')}catch(e){botError(name,e);tick=()=>[0,0,0,0]}
+  return(b,s)=>{try{const view={log:m=>{if(b.out){b.out.push(s.time+'  '+String(m).slice(0,200));if(b.out.length>200)b.out.shift()}},id:b.id,x:b.x,y:b.y,v:b.v,head:b.head,gun:b.gun,radar:b.radar,heat:b.heat,e:b.e,hitWall:b.hitWall,tgt:b.tgt&&{...b.tgt},seen:{...b.seen},fired:b.fired&&{...b.fired},hitBy:b.hitBy&&{...b.hitBy}};
+    const r=tick(view,{time:s.time,rnd:s.rnd,bots:s.bots.map(o=>({alive:o.alive}))}),n=i=>Number.isFinite(+r[i])?+r[i]:0;return[n(0),n(1),n(2),n(3),r[4]===undefined?undefined:n(4)]}catch(e){botError(name,e);return[0,0,0,0]}}}}
+const cleanName=n=>String(n).replace(/[^\w \-]/g,'').trim().slice(0,18);
+const reserved=n=>['NeuroBot','Clone','Rival','__proto__','constructor','prototype'].includes(n)||SCRIPTS.slice(0,BUILTIN).some(s=>s.name===n);
+function install(data){custom={t:Number(data.t)||0,list:[]};SCRIPTS.length=BUILTIN;
+  for(const c of Array.isArray(data.list)?data.list.slice(0,8):[]){const name=cleanName(c.name),code=String(c.code);if(!name||reserved(name)||custom.list.some(x=>x.name===name))continue;
+    custom.list.push({name,code});let fn;if(SAFE)continue;try{fn=userFn(compile(code),name)}catch(e){botError(name,e);continue}
+    SCRIPTS.push({name,code,fn,custom:true,col:COLORS[(custom.list.length-1)%COLORS.length]})}}
+try{const d=JSON.parse(localStorage.getItem(BKEY));if(d)install(d)}catch(e){}
+async function saveBots(){custom.t=Date.now();try{localStorage.setItem(BKEY,JSON.stringify(custom))}catch(e){}
+  if(botsRef)try{await botsRef.set(JSON.parse(JSON.stringify(custom)))}catch(e){$('edStatus').textContent='Saved in this browser only.'}}
+const LKEY=KEY+'-leagues';let ls=null;try{ls=JSON.parse(localStorage.getItem(LKEY))}catch(e){}
+let leagues={melee:new League(ls&&ls.melee),duel:new League(ls&&ls.duel)};
+function showElo(){showStats();for(const [id,l] of [['eloMelee',leagues.melee],['eloDuel',leagues.duel]]){
+  $(id).tBodies[0].innerHTML=known(l).map(([n,r],i)=>{const sc=SCRIPTS.find(x=>x.name===n);return `<tr><td>${i+1}</td><td style="color:${sc?sc.col:'#3ee6a8'}">${n}</td><td>${Math.round(r.elo)}</td><td>${r.w}</td><td>${r.g}</td><td>${r.g?Math.round(100*r.w/r.g)+'%':'–'}</td></tr>`}).join('')}
+  $('eloNote').textContent='Counts only the battles shown in the arena. Clone battles are not rated. NeuroBot is always the champion of that moment. Ratings are saved '+where+'; the NeuroBot brain is saved too (every 10 s).'}
+let resetAt=(ls&&ls.reset)||0,ref=null,dirty=false,busy=false,where='in this browser';
+const state=()=>({reset:resetAt,melee:leagues.melee.t,duel:leagues.duel.t});
+const games=d=>[d.melee,d.duel].reduce((s,t)=>s+Object.values(t||{}).reduce((a,r)=>a+(Number(r.g)||0),0),0);
+const known=l=>Object.entries(l.t).filter(([n])=>n==='NeuroBot'||SCRIPTS.some(x=>x.name===n)).sort((a,b)=>b[1].elo-a[1].elo);
+function showStats(){$('statCard').innerHTML=[['Melee stats',leagues.melee],['1v1 stats',leagues.duel]].map(([title,l])=>`<b>${title}</b><table class="elo"><thead><tr><th>#</th><th>Bot</th><th>Shots</th><th>Hits</th><th>Misses</th><th>Acc%</th><th>Dmg/g</th><th>Taken/g</th><th>Kills</th><th>Wall hits</th></tr></thead><tbody>`+
+  known(l).map(([n,r],i)=>{const sc=SCRIPTS.find(x=>x.name===n),done=r.hits+r.miss,avg=v=>r.sg?Math.round(v/r.sg):'–';return `<tr><td>${i+1}</td><td style="color:${sc?sc.col:'#3ee6a8'}">${n}</td><td>${r.shots}</td><td>${r.hits}</td><td>${r.miss}</td><td>${done?Math.round(100*r.hits/done)+'%':'–'}</td><td>${avg(r.dmg)}</td><td>${avg(r.taken)}</td><td>${r.kills}</td><td>${r.walls}</td></tr>`}).join('')+'</tbody></table>').join('')+'<small style="color:var(--dim)">Arena battles only. Bullets still in flight when a battle ends count as neither hit nor miss.</small>'}
+function saveElo(){try{localStorage.setItem(LKEY,JSON.stringify(state()))}catch(e){}dirty=true;push();showElo()}
+async function push(){if(!ref||busy||!dirty)return;busy=true;dirty=false;
+  try{await ref.set(JSON.parse(JSON.stringify(state())));where='with this artifact'}catch(e){where='in this browser';if(e.code!=='unavailable'&&e.code!=='resource_exhausted')ref=null;else dirty=true}
+  busy=false;showElo()}
+let brainRef=null,brainSaved='',brainBusy=false;
+const brain=()=>({gen:evo.gen,hist:evo.hist,w:Array.from(evo.champ.w)});
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(brain()))}catch(e){}}
+async function pushBrain(){const id=resetAt+':'+evo.gen;if(!brainRef||brainBusy||id===brainSaved)return;brainBusy=true;
+  try{const b=brain();await brainRef.set({reset:resetAt,gen:b.gen,w:b.w,hist:JSON.stringify(b.hist)});brainSaved=id}catch(e){if(e.code!=='unavailable'&&e.code!=='resource_exhausted')brainRef=null}
+  brainBusy=false}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)pushBrain()});
+(async()=>{try{const db=window.claude&&await window.claude.use('db');if(!db)return;const r=db.doc('neurobots/elo3'),br=db.doc('neurobots/brain3'),[snap,bs,cs]=await Promise.all([r.get(),br.get(),db.doc('neurobots/bots').get()]);
+  botsRef=db.doc('neurobots/bots');if(cs.exists&&Number(cs.data().t)>custom.t){install(cs.data());try{localStorage.setItem(BKEY,JSON.stringify(custom))}catch(e){}refreshBots();fillEditor()}else if(custom.t&&(!cs.exists||Number(cs.data().t)<custom.t))botsRef.set(JSON.parse(JSON.stringify(custom))).catch(()=>{});
+  if(bs.exists){const d=bs.data(),dr=Number(d.reset)||0;if(Array.isArray(d.w)&&d.w.length===NW&&d.w.every(Number.isFinite)&&(dr>resetAt||(dr===resetAt&&Number(d.gen)>evo.gen))){
+    evo=new Evo({gen:Number(d.gen),w:d.w,hist:JSON.parse(d.hist||'[]').map(h=>h.map(Number))});saveLocal();newBattle()}}
+  brainRef=br;setInterval(pushBrain,10000);
+  try{const ur=db.doc('neurobots/backups'),us=await ur.get();backupsRef=ur;if(us.exists)backups=cleanBackups([...backups,...(us.data().list||[])]);snapshot('On open');saveBackups()}catch(e){}
+  if(snap.exists){const d=snap.data(),dr=Number(d.reset)||0;if(dr>resetAt||(dr===resetAt&&games(d)>games(state()))){resetAt=dr;leagues={melee:new League(d.melee),duel:new League(d.duel)}}}
+  ref=r;saveElo()}catch(e){}})();
+showElo();
+const ROUNDS=10;var autoRound,match,deck,arenaMem={};
+function nextPair(ids){if(!deck||!deck.length){deck=[];ids.forEach((a,i)=>ids.slice(i+1).forEach(b=>deck.push([a,b])));deck.sort(()=>Math.random()-.5)}
+  const last=match&&match.list.length===2?match.list:[];let k=deck.findIndex(p=>!p.some(x=>last.includes(x)));return deck.splice(Math.max(k,0),1)[0]}
+function newBattle(){autoRound=autoRound||0;let m=$('mode').value;if(m==='auto'){autoRound++;m=autoRound%2?'melee':'pair'}
+  const ids=['nn',...SCRIPTS.map((_,i)=>i)];let list;
+  if(m==='melee')list=ids;else if(m==='pick'){const v=x=>x==='nn'||x==='clone'?x:+x;list=[v($('botA').value),v($('botB').value)]}else if(m==='pair')list=nextPair(ids)
+  const mode=$('mode').value;match={list,round:0,rounds:mode==='auto'||mode==='pair'?1:ROUNDS,tot:{}};newRound()}
+function newRound(){match.round++;brainNet=new Net(evo.champ.w);
+  battle=new Sim(match.list.map(id=>id==='nn'?{name:'NeuroBot',col:'#3ee6a8',ai:neural(brainNet)}:id==='clone'?{name:'Clone',col:'#ffffff',ai:neural(new Net(evo.champ.w))}:{name:SCRIPTS[id].name,col:SCRIPTS[id].col,ai:SCRIPTS[id].fn(arenaMem[SCRIPTS[id].name]||(arenaMem[SCRIPTS[id].name]={}))}),Math.random()*1e9|0);
+  battle.gen=evo.gen;wait=0;watch();const v=$('versus');v.textContent='';
+  if(battle.bots.length===2){v.append(' — ');battle.bots.forEach((b,i)=>{if(i)v.append(' vs ');const n=document.createElement('b');n.textContent=b.name;n.style.color=b.col;v.append(n)})}
+  showMatch()}
+function addRound(){const order=[...battle.bots].sort((a,b)=>(b.alive-a.alive)||(b.died-a.died));
+  for(const b of battle.bots){const t=match.tot[b.name]||(match.tot[b.name]={col:b.col,total:0,survival:0,last:0,bullet:0,bulletBonus:0,ram:0,ramBonus:0,p:[0,0,0]});for(const k in b.sc)t[k]+=b.sc[k];t.total+=battle.total(b)}
+  if(!order[1]||!order[1].alive)order.slice(0,3).forEach((b,n)=>match.tot[b.name].p[n]++);showMatch()}
+function showMatch(){const f=Math.round;$('match').innerHTML=`<b>Battle: round ${match.round}/${match.rounds} (Robocode scoring)</b><table class="elo"><thead><tr><th>#</th><th>Bot</th><th>Total</th><th>Survival</th><th>Last bonus</th><th>Bullet dmg</th><th>Bonus</th><th>Ram dmg</th><th>Bonus</th><th>1st/2nd/3rd</th></tr></thead><tbody>`+
+  (Object.keys(match.tot).length?Object.entries(match.tot).sort((a,b)=>b[1].total-a[1].total).map(([n,t],i)=>`<tr><td>${i+1}</td><td style="color:${t.col}">${n}</td><td><b>${f(t.total)}</b></td><td>${f(t.survival)}</td><td>${f(t.last)}</td><td>${f(t.bullet)}</td><td>${f(t.bulletBonus)}</td><td>${f(t.ram)}</td><td>${f(t.ramBonus)}</td><td>${t.p.join('/')}</td></tr>`).join(''):'<tr><td colspan="10">First round in progress…</td></tr>')+'</tbody></table>'}
+function toggle(id,v,label){$(id).classList.toggle('on',v);if(label)$(id).textContent=label+(v?': on':': off')}
+$('train').onclick=()=>{training=!training;toggle('train',training,'Background training')};
+$('turbo').onclick=()=>{turbo=!turbo;toggle('turbo',turbo,'Turbo');if(turbo&&!training)$('train').click()};
+$('radar').onclick=()=>{showRadar=!showRadar;toggle('radar',showRadar)};
+$('mode').onchange=()=>{$('picks').hidden=$('mode').value!=='pick';newBattle()};
+for(const id of ['botA','botB'])$(id).onchange=()=>{const a=$('botA'),b=$('botB');if(a.value===b.value){const o=id==='botA'?b:a;o.value=a.value==='nn'?'4':'nn'}newBattle()};
+let armed=0;$('reset').onclick=()=>{if(Date.now()-armed>3000){armed=Date.now();$('reset').textContent='Tap again to reset';setTimeout(()=>$('reset').textContent='Reset brain',3000);return}armed=0;
+  const stopped=!!plan;if(plan)endPlan(false);snapshot('Before reset');try{localStorage.removeItem(KEY)}catch(e){}evo=new Evo();resetAt=Date.now();benchBefore=benchAfter=null;showPlan();if(stopped)$('planStatus').textContent='Schedule stopped because the brain was reset.';saveElo();saveLocal();pushBrain();newBattle();$('reset').textContent='Reset brain'};
+newBattle();
+
+function fillSelects(){for(const id of ['botA','botB']){const el=$(id),old=el.selectedOptions&&el.selectedOptions[0]&&el.selectedOptions[0].textContent;el.textContent='';
+  const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;if(t===old)o.selected=true;el.append(o)};add('nn','NeuroBot');SCRIPTS.forEach((s,i)=>add(String(i),s.name));if(id==='botB'){add('clone','NeuroBot clone');if(!old)el.value='5'}}}
+function fillEditor(pickName){const el=$('edBot');el.textContent='';const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;el.append(o)};
+  add('new','+ New bot');custom.list.forEach(c=>add('c:'+c.name,c.name+' (yours)'));SCRIPTS.slice(0,BUILTIN).forEach((s,i)=>add('b:'+i,s.name+' (built-in)'));
+  el.value=pickName?'c:'+pickName:'b:2';openBot()}
+function openBot(){const v=$('edBot').value;let name='MyBot',code=TEMPLATE;
+  if(v.startsWith('b:')){const i=+v.slice(2);name='My '+SCRIPTS[i].name;code=sourceOf(i)}else if(v.startsWith('c:')){const c=custom.list.find(c=>c.name===v.slice(2));name=c.name;code=c.code}
+  $('edName').value=name.slice(0,18);$('edCode').value=code;$('edDel').hidden=!v.startsWith('c:');$('edStatus').textContent=v.startsWith('b:')?'Built-in code. Edit it and save to create your own copy.':''}
+function refreshBots(){for(const l of [leagues.melee,leagues.duel])for(const s of SCRIPTS)l.add(s.name);deck=null;match=null;fillSelects();newBattle();showElo()}
+function saveBot(){const name=cleanName($('edName').value),code=$('edCode').value,say=m=>{$('edStatus').textContent=m;return false};
+  if(SAFE)return say('Safe mode: remove #safe from the address to run your bots.');
+  if(!name||reserved(name))return say('Choose another name (letters, digits, spaces, dashes).');
+  const i=custom.list.findIndex(c=>c.name===name);if(i<0&&custom.list.length>=8)return say('Maximum of 8 own bots. Delete one first.');
+  editorError='';try{const fn=userFn(compile(code),name),sim=new Sim([{name,ai:fn()},{name:'Spinner',ai:SCRIPTS[1].fn()}],7);for(let n=0;n<150&&!sim.over;n++)sim.step()}catch(e){return say('Error: '+e.message)}
+  if(editorError)return say('Error: '+editorError);
+  if(i<0)custom.list.push({name,code});else custom.list[i]={name,code};
+  delete arenaMem[name];install({t:Date.now(),list:custom.list});saveBots();refreshBots();fillEditor(name);$('edStatus').textContent='Saved. '+name+' now fights in the arena.';return name}
+$('edBot').onchange=openBot;$('edSave').onclick=saveBot;
+$('edTest').onclick=()=>{const name=saveBot();if(!name)return;$('mode').value='pick';$('picks').hidden=false;$('botA').value='nn';$('botB').value=String(SCRIPTS.findIndex(s=>s.name===name));newBattle();$('versus').scrollIntoView({behavior:'smooth'})};
+let delArmed=0;$('edDel').onclick=()=>{if(Date.now()-delArmed>3000){delArmed=Date.now();$('edDel').textContent='Tap again to delete';setTimeout(()=>$('edDel').textContent='Delete',3000);return}delArmed=0;$('edDel').textContent='Delete';
+  const name=$('edBot').value.slice(2);install({t:Date.now(),list:custom.list.filter(c=>c.name!==name)});saveBots();refreshBots();fillEditor()};
+$('edCode').onkeydown=e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const t=e.target;t.setRangeText('  ',t.selectionStart,t.selectionEnd,'end')}};
+fillSelects();fillEditor();
+/* ---- Battle view: controls and bot console, after the Robocode GUI ---- */
+var paused=false,tps=30,sel=null,tab='console';
+function setTps(v){tps=clamp(Math.round(+v)||30,1,600);$('tps').value=tps;$('tpsNum').value=tps}
+$('tps').oninput=e=>setTps(e.target.value);$('tpsNum').onchange=e=>setTps(e.target.value);$('tpsDef').onclick=()=>setTps(30);
+function setPaused(v){paused=v;$('pause').textContent=v?'Resume':'Pause';$('pause').classList.toggle('on',v);$('next').disabled=!v}
+$('pause').onclick=()=>setPaused(!paused);$('restart').onclick=()=>{match={list:match.list,round:0,rounds:match.rounds,tot:{}};newRound()};
+function markAlive(){[...$('botbtns').children].forEach((e,i)=>{const b=battle.bots[i];if(b&&e.disabled===b.alive)e.disabled=!b.alive})}
+function turn(){if(!battle.over)battle.step();else if(++wait===1){leagues[battle.bots.length>2?'melee':'duel'].record(battle.bots);addRound();saveElo();
+  const l=battle.bots.filter(b=>b.alive);for(const b of battle.bots)b.out.push(battle.time+'  Round over: '+(l.length===1?l[0].name+' wins':'draw'))}
+  else if(match.round<match.rounds){if(wait>60)newRound()}else if(wait>(match.rounds>1?240:90))newBattle()}
+$('next').onclick=()=>{turn();markAlive();showConsole()};
+function watch(){battle.log={};for(const b of battle.bots){battle.log[b.id]=[];b.out=[battle.time+'  Round '+match.round+' of '+match.rounds+' started']}
+  const box=$('botbtns');box.textContent='';for(const b of battle.bots){const e=document.createElement('button');e.textContent=b.name;e.style.borderColor=b.col;e.className=b.name===sel?'sel':'';
+    e.onclick=()=>{sel=sel===b.name?null:b.name;for(const o of box.children)o.className=o.textContent===sel?'sel':'';showConsole()};box.append(e)}showConsole()}
+for(const t of ['console','props','events'])$('tab-'+t).onclick=()=>{tab=t;showConsole()};
+function showConsole(){const b=battle.bots.find(b=>b.name===sel);$('console').hidden=!b;if(!b)return;
+  for(const t of ['console','props','events'])$('tab-'+t).classList.toggle('on',tab===t);
+  const deg=a=>Math.round((a/D+360)%360)+'°',f=v=>v.toFixed(1),t=b.tgt;
+  $('conTitle').textContent=b.name;$('conBody').textContent=tab==='console'?(b.out||[]).slice(-60).reverse().join('\n'):tab==='events'?((battle.log&&battle.log[b.id])||[]).slice(-60).reverse().join('\n')||'No events yet.':
+    [['turn',battle.time],['alive',b.alive],['energy',f(b.e)],['x, y',f(b.x)+', '+f(b.y)],['speed',f(b.v)],['body heading',deg(b.head)],['gun heading',deg(b.gun)],['radar heading',deg(b.radar)],['gun heat',f(b.heat)],['target',t?battle.bots[t.id].name+' (seen '+(battle.time-t.time)+' turns ago)':'none'],['shots / hits / misses',b.shots+' / '+b.hits+' / '+b.miss],['score this round',Math.round(battle.total(b))]].map(r=>r[0]+': '+r[1]).join('\n')}
+var csFiles={};
+function csExport(){const rows=[];const w=Array.from(evo.champ.w,v=>Number(v).toFixed(8));for(let i=0;i<w.length;i+=8)rows.push('        '+w.slice(i,i+8).join(', ')+',');
+  return{'NeuroBot.js':`// NeuroBot snapshot, generation ${evo.gen}. Paste it in the bot editor as a new bot.\n// Uses Net, NI, wrap, clamp, W and H from this page.\nconst weights = [${Array.from(evo.champ.w).join(', ')}];\n\n${pretty(neural.toString())}\n\n${pretty(Net.toString())}\n\nreturn neural(new Net(Float32Array.from(weights)));\n`,
+  'NeuroBot.cs':$('csTpl').textContent.replace(/^\n/,'').replace('__GEN__',evo.gen).replace('__WEIGHTS__',rows.join('\n')),
+  'NeuroBot.csproj':['<Project Sdk="Microsoft.NET.Sdk">','  <PropertyGroup>','    <OutputType>Exe</OutputType>','    <TargetFramework>net8.0</TargetFramework>','    <Nullable>enable</Nullable>','  </PropertyGroup>','  <ItemGroup>','    <PackageReference Include="Robocode.TankRoyale.BotApi" Version="1.*" />','  </ItemGroup>','</Project>',''].join('\n'),
+  'NeuroBot.json':JSON.stringify({name:'NeuroBot',version:'1.0',authors:['Michel'],description:'Neural network bot evolved in NeuroBots Arena',platform:'.NET 8.0',programmingLang:'C# 12.0'},null,2),
+  'NeuroBot.cmd':'dotnet run\r\n','NeuroBot.sh':'#!/bin/sh\ndotnet run\n'}}
+const csShow=()=>{$('csCode').value=csFiles[$('csFile').value]||''};
+$('csMake').onclick=()=>{csFiles=csExport();const el=$('csFile'),old=el.value;el.textContent='';for(const n in csFiles){const o=document.createElement('option');o.value=o.textContent=n;el.append(o)}el.value=old||'NeuroBot.cs';$('csCode').hidden=false;csShow()};
+$('csFile').onchange=csShow;
+$('csCopy').onclick=async()=>{if(!csFiles['NeuroBot.js'])$('csMake').onclick();const t=$('csCode');try{await navigator.clipboard.writeText(t.value);$('csCopy').textContent='Copied'}catch(e){t.focus();t.select();$('csCopy').textContent='Select and copy'}setTimeout(()=>$('csCopy').textContent='Copy file',2000)};
+/* ---- Training schedule ---- */
+const PHASES=[
+ {name:'1. Aim and radar',share:.15,pool:[0,1,0,1],self:false},
+ {name:'2. Moving targets',share:.30,pool:[2,3,4,1,2,3,4],self:false},
+ {name:'3. Strong bots',share:.35,pool:[5,6,7,4,5,6,7,3],self:false},
+ {name:'4. Mix and self-play',share:.20,pool:[1,2,3,4,5,6,7],self:true}];
+var plan=null,benchBefore=null,benchAfter=null;
+function bench(){return SCRIPTS.slice(0,BUILTIN).map((sc,o)=>{let w=0;for(let i=0;i<20;i++){const s=new Sim([{name:'a',ai:neural(new Net(evo.champ.w))},{name:'b',ai:sc.fn()}],4000+i);s.limit=900;while(!s.over)s.step();if(s.bots[0].alive&&!s.bots[1].alive)w++}return Math.round(w*5)})}
+const clock=ms=>{const t=Math.max(0,Math.round(ms/1000));return Math.floor(t/60)+':'+String(t%60).padStart(2,'0')};
+const minutes=()=>clamp(Number($('planMin').value)||10,1,480);
+function phaseAt(f){let sum=0;for(let i=0;i<PHASES.length;i++){sum+=PHASES[i].share;if(f<sum-1e-9)return i}return PHASES.length-1}
+function showPlan(){const total=plan?plan.total:minutes()*60000,cur=plan?phaseAt(plan.done/plan.total):-1;
+  $('planRows').innerHTML=PHASES.map((p,i)=>`<tr class="${i===cur?'now':''}"><td>${p.name}</td><td style="text-align:left">${[...new Set(p.pool)].map(o=>SCRIPTS[o].name).join(', ')}${p.self?', itself':''}</td><td>${clock(total*p.share)}</td></tr>`).join('');
+  $('planBench').innerHTML=benchBefore?'<tr><th></th><th style="text-align:left">Win% in 20 duels</th><th>Before</th><th>'+(benchAfter?'After':'')+'</th></tr>'+benchBefore.map((v,o)=>`<tr><td></td><td style="text-align:left">${SCRIPTS[o].name}</td><td>${v}%</td><td>${benchAfter?benchAfter[o]+'%':''}</td></tr>`).join(''):'';
+  $('planBar').value=plan?plan.done/plan.total:benchAfter?1:0}
+function startPlan(){snapshot('Before schedule');benchBefore=bench();benchAfter=null;plan={total:minutes()*60000,done:0,phase:-1,gen:evo.gen,was:training};if(!training)$('train').click();$('planGo').textContent='Stop schedule';$('planMin').disabled=true;planTick(0)}
+function endPlan(done){const was=plan.was,gens=evo.gen-plan.gen,spent=plan.done;plan=null;evo.pool=null;evo.newGen();benchAfter=bench();saveLocal();pushBrain();if(training!==was)$('train').click();
+  $('planGo').textContent='Start schedule';$('planMin').disabled=false;showPlan();$('planStatus').textContent=(done?'Done':'Stopped')+' after '+clock(spent)+', '+gens+' generations.'}
+function planTick(dt){if(!plan)return;if(!training){$('planStatus').textContent='Paused: switch background training on to continue.';return}
+  plan.done+=Math.min(dt,200);if(plan.done>=plan.total)return endPlan(true);
+  const i=phaseAt(plan.done/plan.total),changed=i!==plan.phase||evo.pool!==PHASES[i];plan.phase=i;if(changed){evo.pool=PHASES[i];evo.newGen();showPlan()}
+  $('planBar').value=plan.done/plan.total;$('planStatus').textContent=PHASES[i].name+' · '+clock(plan.total-plan.done)+' left · '+(evo.gen-plan.gen)+' generations'}
+$('planGo').onclick=()=>plan?endPlan(false):startPlan();$('planMin').oninput=()=>{benchAfter=benchBefore=null;showPlan()};
+showPlan();
+/* ---- Brain backups ---- */
+var backups=[],backupsRef=null;const UKEY=KEY+'-backups';
+function cleanBackups(list){const seen=new Set(),all=(Array.isArray(list)?list:[]).filter(b=>b&&Array.isArray(b.w)&&b.w.length===NW&&b.w.every(Number.isFinite)&&!seen.has(b.at)&&seen.add(b.at)).sort((a,b)=>b.at-a.at);
+  const keep=all.slice(0,6),top=all.reduce((m,b)=>!m||b.gen>m.gen?b:m,null);if(top&&!keep.includes(top))keep[5]=top;return keep}
+try{backups=cleanBackups(JSON.parse(localStorage.getItem(UKEY)))}catch(e){}
+function showBackups(){const el=$('bkList');el.textContent='';for(const b of backups){const o=document.createElement('option');o.value=b.at;o.textContent=`gen ${Number(b.gen)} · ${String(b.label).slice(0,20)} · ${new Date(b.at).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'})}`;el.append(o)}$('bkRestore').disabled=!backups.length}
+function saveBackups(){try{localStorage.setItem(UKEY,JSON.stringify(backups))}catch(e){}if(backupsRef)backupsRef.set(JSON.parse(JSON.stringify({list:backups}))).then(()=>{$('bkStatus').textContent='Backups saved with this artifact.'},()=>{$('bkStatus').textContent='Backups saved in this browser only.'});showBackups()}
+function snapshot(label){if(evo.gen<3)return;const w=Array.from(evo.champ.w);if(backups.some(b=>b.gen===evo.gen&&b.w.every((v,i)=>v===w[i])))return;
+  backups=cleanBackups([{label,at:Date.now(),gen:evo.gen,w,hist:JSON.stringify(evo.hist.slice(-100))},...backups]);saveBackups()}
+function restore(at){const b=backups.find(b=>b.at===at);if(!b)return;if(plan)endPlan(false);snapshot('Before restore');
+  let hist=[];try{hist=JSON.parse(b.hist).map(h=>h.map(Number))}catch(e){}
+  evo=new Evo({gen:Number(b.gen),w:b.w,hist});resetAt=Date.now();saveElo();saveLocal();pushBrain();newBattle();$('bkStatus').textContent='Restored generation '+b.gen+'.'}
+$('bkNow').onclick=()=>{snapshot('Manual')};
+let bkArmed=0;$('bkRestore').onclick=()=>{if(Date.now()-bkArmed>3000){bkArmed=Date.now();$('bkRestore').textContent='Tap again to restore';setTimeout(()=>$('bkRestore').textContent='Restore',3000);return}bkArmed=0;$('bkRestore').textContent='Restore';restore(Number($('bkList').value))};
+showBackups();
+snapshot('On open');
+new p5(p=>{let s=1,acc=0;const width=()=>Math.min(W,$('arena').clientWidth);
+  p.setup=()=>{s=width()/W;p.createCanvas(W*s,H*s).parent('arena');p.textFont('monospace')};
+  p.windowResized=()=>{s=width()/W;p.resizeCanvas(W*s,H*s)};
+  p.draw=()=>{
+    if(training){const end=performance.now()+(turbo?60:plan?40:8);do{if(evo.work()){saveLocal()}}while(performance.now()<end)}
+    planTick(p.deltaTime);markAlive();
+    if(!paused){acc+=Math.min(p.deltaTime,100)/1000*tps;for(;acc>=1;acc--)turn()}else acc=0;
+    if(p.frameCount%10===0&&!paused)showConsole();
+    p.scale(s);p.background(18,24,33);p.stroke(32,42,56);p.strokeWeight(1);for(let x=0;x<=W;x+=50)p.line(x,0,x,H);for(let y=0;y<=H;y+=50)p.line(0,y,W,y);
+    for(const b of battle.bots){if(!b.alive)continue;
+      if(showRadar){const a=wrap(b.radar-b.prevRadar);const c=p.color(b.col);c.setAlpha(28);p.noStroke();p.fill(c);p.arc(b.x,b.y,700,700,a>=0?b.prevRadar:b.radar,(a>=0?b.prevRadar:b.radar)+Math.max(Math.abs(a),.02),p.PIE)}
+      p.push();p.translate(b.x,b.y);p.push();p.rotate(b.head);p.noStroke();p.fill(70);p.rect(-18,-18,36,8,2);p.rect(-18,10,36,8,2);p.fill(b.col);p.rect(-16,-11,32,22,3);p.pop();
+      p.push();p.rotate(b.gun);p.fill(225);p.noStroke();p.rect(0,-3,27,6);p.fill(b.col);p.stroke(20);p.circle(0,0,17);p.pop();
+      p.noStroke();p.fill(230);p.textAlign(p.CENTER);p.textSize(12);p.text(b.name+' '+Math.ceil(b.e),0,-27);p.pop()}
+    p.noStroke();p.fill(255,230,120);for(const q of battle.bullets)p.circle(q.x,q.y,4+q.p*3);
+    p.noFill();p.strokeWeight(3);for(const f of battle.fx){f.t++;p.stroke(255,150,60,255-f.t*14);p.circle(f.x,f.y,f.r*f.t/9)}battle.fx=battle.fx.filter(f=>f.t<18);
+    p.noStroke();p.fill(200);p.textSize(14);p.textAlign(p.LEFT);p.text('Replaying champion of gen '+battle.gen,10,20);
+    if(battle.over){const l=battle.bots.filter(b=>b.alive);p.textAlign(p.CENTER);p.textSize(30);p.fill(255);p.text(l.length===1?l[0].name+' wins the round':'Draw',W/2,H/2);if(match.round>=match.rounds&&match.rounds>1){const w=Object.entries(match.tot).sort((a,b)=>b[1].total-a[1].total)[0];const rank=Object.entries(match.tot).sort((a,b)=>b[1].total-a[1].total);p.fill(10,14,20,235);p.rect(180,110,440,80+rank.length*28,12);p.fill(255);p.textSize(22);p.text('Final ranking',W/2,145);p.textSize(16);rank.forEach(([n,t],i)=>{p.fill(t.col);p.text((i+1)+'. '+n+'  '+Math.round(t.total),W/2,185+i*28)})}}
+    if(p.frameCount%10===0){const h=evo.hist.at(-1);$('stats').textContent=`Generation ${evo.gen} · evaluating ${evo.idx}/${POP} · best fitness ${h?h[0].toFixed(0):'–'}`}
+  };
+});
+new p5(p=>{const w=()=>$('chart').clientWidth;p.setup=()=>{p.createCanvas(w(),110).parent('chart');p.frameRate(4)};p.windowResized=()=>p.resizeCanvas(w(),110);
+  p.draw=()=>{p.clear();const h=evo.hist;if(h.length<2){p.fill(140);p.text('Waiting for generations…',4,50);return}const all=h.flat(),lo=Math.min(...all),hi=Math.max(...all,lo+1);
+    [[1,'#6aa8ff'],[0,'#3ee6a8']].forEach(([k,c])=>{p.noFill();p.stroke(c);p.strokeWeight(2);p.beginShape();h.forEach((v,i)=>p.vertex(i/(h.length-1)*p.width,105-(v[k]-lo)/(hi-lo)*100));p.endShape()})}});
+new p5(p=>{const w=()=>$('brain').clientWidth;p.setup=()=>{p.createCanvas(w(),372).parent('brain');p.frameRate(15)};p.windowResized=()=>p.resizeCanvas(w(),372);
+  const IN=['gun error','gun error fine','bearing sin','bearing cos','distance','enemy lateral','enemy approach','speed','gun ready','energy','enemy energy','wall ahead','wall behind','wall side','scan age','clock','radar error','enemy fired'],OUT=['throttle','turn','gun','fire','radar'];
+  p.draw=()=>{p.clear();const n=brainNet,L=105,Rr=p.width-70,M=(L+Rr)/2,yi=i=>12+i*20,yh=i=>20+i*26,yo=i=>40+i*68;
+    const edge=(x1,y1,x2,y2,v)=>{if(Math.abs(v)<.35)return;p.stroke(v>0?p.color(62,230,168,Math.min(200,v*110)):p.color(255,107,94,Math.min(200,-v*110)));p.line(x1,y1,x2,y2)};
+    let k=0;for(let h=0;h<NH;h++){k++;for(let i=0;i<NI;i++)edge(L,yi(i),M,yh(h),n.w[k++]*n.i[i])}for(let o=0;o<NO;o++){k++;for(let h=0;h<NH;h++)edge(M,yh(h),Rr,yo(o),n.w[k++]*n.h[h])}
+    const node=(x,y,v)=>{p.stroke(120);p.fill(v>0?p.color(62,230,168,60+v*195):p.color(255,107,94,60-v*195));p.circle(x,y,12)};
+    p.textSize(10);for(let i=0;i<NI;i++){node(L,yi(i),n.i[i]);p.noStroke();p.fill(160);p.textAlign(p.RIGHT,p.CENTER);p.text(IN[i],L-10,yi(i))}
+    for(let h=0;h<NH;h++)node(M,yh(h),n.h[h]);for(let o=0;o<NO;o++){node(Rr,yo(o),n.o[o]);p.noStroke();p.fill(200);p.textAlign(p.LEFT,p.CENTER);p.text(OUT[o],Rr+10,yo(o))}}});
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+# NeuroBots Arena
+
+Robocode-style tank battles in the browser (p5.js), with a bot driven by a neural network that learns by evolution.
+
+## Run
+
+Open `index.html` in a browser. p5.js and js-beautify are loaded from cdnjs, so you need an internet connection.
+
+## Features
+
+- Physics, collisions and scoring based on Robocode Tank Royale (simplified)
+- NeuroBot: 18 inputs, 12 hidden, 5 outputs, population of 60
+- Eight scripted opponents, including simplified wave surfing, GuessFactor and minimum risk bots
+- Melee and 1v1 battles with Elo ratings and statistics
+- Training schedule, brain backups
+- Bot editor (JavaScript) and bot console
+- Export of NeuroBot to C# (Tank Royale .NET API) or JavaScript
+
+## Storage
+
+The brain, ratings, own bots and backups are kept in `localStorage`. When the page runs as a Claude artifact, they are also stored with the artifact. None of that data is in this repository.
