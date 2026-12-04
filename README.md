@@ -6,6 +6,24 @@ Robocode-style tank battles in the browser (p5.js), with a bot driven by a neura
 
 Open `index.html` in a browser. p5.js and js-beautify are loaded from cdnjs, so you need an internet connection.
 
+## Layout
+
+| Path | Content |
+|---|---|
+| `index.html`, `css/style.css` | Page and styling |
+| `js/core.js`, `js/evolution.js` | Constants, network, genetic training, Elo |
+| `js/sim.js`, `js/bots.js` | Battle simulation and bots |
+| `js/battle.js`, `js/view.js`, `js/main.js` | Battles, controls, rendering and startup |
+| `js/editor.js`, `js/custom-bots.js` | Bot editor |
+| `js/schedule.js`, `js/backups.js`, `js/storage.js`, `js/state.js` | Training schedule and persistence |
+| `js/export.js`, `js/csharp-template.js` | C# and JavaScript export |
+
+The scripts are classic scripts that share one global scope, so the order in `index.html` matters. `main.js` comes last.
+
+## Test
+
+`node tests/smoke.js`
+
 ## Features
 
 - Physics, collisions and scoring based on Robocode Tank Royale (simplified)
