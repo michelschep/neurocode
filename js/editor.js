@@ -1,11 +1,11 @@
 function fillSelects(){for(const id of ['botA','botB']){const el=$(id),old=el.selectedOptions&&el.selectedOptions[0]&&el.selectedOptions[0].textContent;el.textContent='';
-  const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;if(t===old)o.selected=true;el.append(o)};add('nn','NeuroBot');SCRIPTS.forEach((s,i)=>add(String(i),s.name));if(id==='botB'){add('clone','NeuroBot clone');if(!old)el.value='5'}}}
+  const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;if(t===old)o.selected=true;el.append(o)};add('nn','NeuroBot');add('nn2','NeuroBot 2');SCRIPTS.forEach((s,i)=>add(String(i),s.name));if(id==='botB'){add('clone','NeuroBot clone');if(!old)el.value='5'}}}
 function fillEditor(pickName){const el=$('edBot');el.textContent='';const add=(v,t)=>{const o=document.createElement('option');o.value=v;o.textContent=t;el.append(o)};
-  add('new','+ New bot');custom.list.forEach(c=>add('c:'+c.name,c.name+' (yours)'));SCRIPTS.slice(0,BUILTIN).forEach((s,i)=>add('b:'+i,s.name+' (built-in)'));
+  add('new','+ New bot');add('n:1','NeuroBot (built-in)');add('n:2','NeuroBot 2 (built-in)');custom.list.forEach(c=>add('c:'+c.name,c.name+' (yours)'));SCRIPTS.slice(0,BUILTIN).forEach((s,i)=>add('b:'+i,s.name+' (built-in)'));
   el.value=pickName?'c:'+pickName:'b:2';openBot()}
 function openBot(){const v=$('edBot').value;let name='MyBot',code=TEMPLATE;
-  if(v.startsWith('b:')){const i=+v.slice(2);name='My '+SCRIPTS[i].name;code=sourceOf(i)}else if(v.startsWith('c:')){const c=custom.list.find(c=>c.name===v.slice(2));name=c.name;code=c.code}
-  $('edName').value=name.slice(0,18);$('edCode').value=code;$('edDel').hidden=!v.startsWith('c:');$('edStatus').textContent=v.startsWith('b:')?'Built-in code. Edit it and save to create your own copy.':''}
+  if(v.startsWith('n:')){name=v==='n:1'?'My NeuroBot':'My NeuroBot 2';code=neuroSource(+v[2])}else if(v.startsWith('b:')){const i=+v.slice(2);name='My '+SCRIPTS[i].name;code=sourceOf(i)}else if(v.startsWith('c:')){const c=custom.list.find(c=>c.name===v.slice(2));name=c.name;code=c.code}
+  $('edName').value=name.slice(0,18);$('edCode').value=code;$('edDel').hidden=!v.startsWith('c:');$('edStatus').textContent=/^[bn]:/.test(v)?'Built-in code. Edit it and save to create your own copy.':''}
 function refreshBots(){for(const l of [leagues.melee,leagues.duel])for(const s of SCRIPTS)l.add(s.name);deck=null;match=null;fillSelects();newBattle();showElo()}
 function saveBot(){const name=cleanName($('edName').value),code=$('edCode').value,say=m=>{$('edStatus').textContent=m;return false};
   if(SAFE)return say('Safe mode: remove #safe from the address to run your bots.');

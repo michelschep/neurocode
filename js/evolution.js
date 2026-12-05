@@ -19,7 +19,7 @@ class Evo{
 }
 
 class League{
-  constructor(saved){this.t={};for(const n of new Set(['NeuroBot',...SCRIPTS.map(x=>x.name),...Object.keys(saved||{})]))this.add(n,saved&&saved[n])}
+  constructor(saved){this.t={};for(const n of new Set(['NeuroBot','NeuroBot 2',...SCRIPTS.map(x=>x.name),...Object.keys(saved||{})]))this.add(n,saved&&saved[n])}
   add(n,old){if(Object.hasOwn(this.t,n))return;const r=this.t[n]={elo:1000,w:0,g:0,sg:0,shots:0,hits:0,miss:0,dmg:0,taken:0,kills:0,walls:0,...old};for(const k of Object.keys(r))r[k]=Number(r[k])||(k==='elo'?1000:0)}
   record(bots){if(bots.some(b=>!Object.hasOwn(this.t,b.name)))return;const place=b=>b.alive?1e9:b.died,d=bots.map(()=>0),k=24/(bots.length-1);
     bots.forEach((a,i)=>bots.forEach((b,j)=>{if(i===j)return;const sc=place(a)>place(b)?1:place(a)<place(b)?0:.5,ex=1/(1+Math.pow(10,(this.t[b.name].elo-this.t[a.name].elo)/400));d[i]+=k*(sc-ex)}));

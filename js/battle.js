@@ -1,12 +1,13 @@
-const ROUNDS=10;var autoRound,match,deck,arenaMem={};
+const ROUNDS=10,NB2COL='#ffd700';var autoRound,match,deck,arenaMem={};
 function nextPair(ids){if(!deck||!deck.length){deck=[];ids.forEach((a,i)=>ids.slice(i+1).forEach(b=>deck.push([a,b])));deck.sort(()=>Math.random()-.5)}
   const last=match&&match.list.length===2?match.list:[];let k=deck.findIndex(p=>!p.some(x=>last.includes(x)));return deck.splice(Math.max(k,0),1)[0]}
 function newBattle(){autoRound=autoRound||0;let m=$('mode').value;if(m==='auto'){autoRound++;m=autoRound%2?'melee':'pair'}
-  const ids=['nn',...SCRIPTS.map((_,i)=>i)];let list;
-  if(m==='melee')list=ids;else if(m==='pick'){const v=x=>x==='nn'||x==='clone'?x:+x;list=[v($('botA').value),v($('botB').value)]}else if(m==='pair')list=nextPair(ids)
+  const ids=['nn','nn2',...SCRIPTS.map((_,i)=>i)];let list;
+  if(m==='melee')list=ids;else if(m==='pick'){const v=x=>x==='nn'||x==='nn2'||x==='clone'?x:+x;list=[v($('botA').value),v($('botB').value)]}else if(m==='pair')list=nextPair(ids)
   const mode=$('mode').value;match={list,round:0,rounds:mode==='auto'||mode==='pair'?1:ROUNDS,tot:{}};newRound()}
 function newRound(){match.round++;brainNet=new Net(evo.champ.w);
-  battle=new Sim(match.list.map(id=>id==='nn'?{name:'NeuroBot',col:'#3ee6a8',ai:neural(brainNet)}:id==='clone'?{name:'Clone',col:'#ffffff',ai:neural(new Net(evo.champ.w))}:{name:SCRIPTS[id].name,col:SCRIPTS[id].col,ai:SCRIPTS[id].fn(arenaMem[SCRIPTS[id].name]||(arenaMem[SCRIPTS[id].name]={}))}),Math.random()*1e9|0);
+  const memKey='NeuroBot 2|'+match.list.join();
+  battle=new Sim(match.list.map(id=>id==='nn2'?{name:'NeuroBot 2',col:NB2COL,ai:neuro2(new Net(evo2.champ.w.slice(),SHAPE2))(arenaMem[memKey]||(arenaMem[memKey]={}))}:id==='nn'?{name:'NeuroBot',col:'#3ee6a8',ai:neural(brainNet)}:id==='clone'?{name:'Clone',col:'#ffffff',ai:neural(new Net(evo.champ.w))}:{name:SCRIPTS[id].name,col:SCRIPTS[id].col,ai:SCRIPTS[id].fn(arenaMem[SCRIPTS[id].name]||(arenaMem[SCRIPTS[id].name]={}))}),Math.random()*1e9|0);
   battle.gen=evo.gen;wait=0;watch();const v=$('versus');v.textContent='';
   if(battle.bots.length===2){v.append(' — ');battle.bots.forEach((b,i)=>{if(i)v.append(' vs ');const n=document.createElement('b');n.textContent=b.name;n.style.color=b.col;v.append(n)})}
   showMatch()}

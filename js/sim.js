@@ -1,7 +1,7 @@
 class Sim{
   constructor(specs,seed){this.rnd=rng(seed);this.time=0;this.limit=2000;this.lastHit=0;this.lastGiven=false;this.bullets=[];this.fx=[];
     this.bots=specs.map((s,i)=>{let x,y,n=0;do{x=60+this.rnd()*(W-120);y=60+this.rnd()*(H-120)}while(n++<30&&this._near(specs,x,y));
-      const h=this.rnd()*PI2;const b={id:i,name:s.name,col:s.col,ai:s.ai,x,y,v:0,head:h,gun:h,radar:h,prevRadar:h,heat:3,e:100,alive:true,tgt:null,dealt:0,taken:0,aimSum:0,aimN:0,hitWall:false,dist:0,died:0,rcmd:undefined,seen:{},fired:null,hitBy:null,hurtAt:-9,carry:0,scans:0,sc:{bullet:0,bulletBonus:0,survival:0,last:0,ram:0,ramBonus:0},dmgTo:{},shots:0,hits:0,miss:0,kills:0,walls:0};(this._placed||(this._placed=[])).push(b);return b})}
+      const h=this.rnd()*PI2;const b={id:i,name:s.name,col:s.col,ai:s.ai,x,y,v:0,head:h,gun:h,radar:h,prevRadar:h,heat:3,e:100,alive:true,tgt:null,dealt:0,taken:0,aimSum:0,aimN:0,hitWall:false,dist:0,died:0,rcmd:undefined,seen:{},fired:null,hitBy:null,myHit:null,hurtAt:-9,carry:0,scans:0,sc:{bullet:0,bulletBonus:0,survival:0,last:0,ram:0,ramBonus:0},dmgTo:{},shots:0,hits:0,miss:0,kills:0,walls:0};(this._placed||(this._placed=[])).push(b);return b})}
   _near(_,x,y){return(this._placed||[]).some(o=>Math.hypot(o.x-x,o.y-y)<200)}
   hurt(b,d,by,ram){if(!b.alive)return 0;const real=Math.min(d,b.e);b.e-=d;if(d>.5)b.hurtAt=this.time;b.taken+=real;
     if(by){by.dmgTo[b.id]=(by.dmgTo[b.id]||0)+real;by.sc[ram?'ram':'bullet']+=ram?2*real:real;this.lastHit=this.time}
@@ -28,7 +28,7 @@ class Sim{
       if(am)this.ev(a,'Rammed '+c.name);if(cm)this.ev(c,'Rammed '+a.name);if(!aa)a.v=0;if(!ca)c.v=0;this.hurt(c,.6,am?a:null,true);this.hurt(a,.6,cm?c:null,true)}}
     const bl=this.bullets;for(let i=0;i<bl.length;i++)for(let j=i+1;j<bl.length;j++){const p=bl[i],q=bl[j];if(p.dead||q.dead||p.o===q.o)continue;const dx=q.x-p.x,dy=q.y-p.y,vx=q.vx-p.vx,vy=q.vy-p.vy,u=clamp(-(dx*vx+dy*vy)/(vx*vx+vy*vy||1),0,1);if(Math.hypot(dx+vx*u,dy+vy*u)<5){p.dead=q.dead=true;this.fx.push({x:q.x,y:q.y,t:0,r:10})}}
     for(const q of this.bullets){if(q.dead)continue;const ox=q.x,oy=q.y;q.x+=q.vx;q.y+=q.vy;const l=q.vx*q.vx+q.vy*q.vy;
-      for(const b of this.bots){if(!b.alive||b===q.o)continue;const u=clamp(((b.x-ox)*q.vx+(b.y-oy)*q.vy)/l,0,1);if(Math.hypot(ox+q.vx*u-b.x,oy+q.vy*u-b.y)<R){const real=this.hurt(b,4*q.p+2*Math.max(q.p-1,0),q.o);q.o.dealt+=real;q.o.hits++;b.hitBy={time:this.time};this.ev(b,'Hit by bullet from '+q.o.name+' (-'+real.toFixed(1)+')');this.ev(q.o,'Bullet hit '+b.name);if(q.o.alive)q.o.e+=3*q.p;q.dead=true;this.fx.push({x:b.x,y:b.y,t:0,r:22});break}}
+      for(const b of this.bots){if(!b.alive||b===q.o)continue;const u=clamp(((b.x-ox)*q.vx+(b.y-oy)*q.vy)/l,0,1);if(Math.hypot(ox+q.vx*u-b.x,oy+q.vy*u-b.y)<R){const real=this.hurt(b,4*q.p+2*Math.max(q.p-1,0),q.o);q.o.dealt+=real;q.o.hits++;b.hitBy={time:this.time};q.o.myHit={id:b.id,time:this.time};this.ev(b,'Hit by bullet from '+q.o.name+' (-'+real.toFixed(1)+')');this.ev(q.o,'Bullet hit '+b.name);if(q.o.alive)q.o.e+=3*q.p;q.dead=true;this.fx.push({x:b.x,y:b.y,t:0,r:22});break}}
       if(!q.dead&&(q.x<0||q.x>W||q.y<0||q.y>H)){q.dead=true;q.o.miss++}}
     this.bullets=this.bullets.filter(q=>!q.dead);
     if(this.time-this.lastHit>450)for(const b of this.bots)if(b.alive)this.hurt(b,.1);

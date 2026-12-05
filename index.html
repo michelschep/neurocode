@@ -30,8 +30,9 @@
 <button id="radar">Radar</button>
 <button id="reset">Reset brain</button>
 </div>
-<div class="card" id="planCard"><b>Training schedule</b>
-<div class="row"><button id="train" class="on">Background training: on</button></div>
+<div class="card" id="planCard"><b>Training</b> <small style="color:var(--dim)">The schedule below trains the original NeuroBot.</small>
+<div class="row"><button id="train" class="on">Background training: on</button><label for="trainWho">Trains</label><select id="trainWho"><option value="both">Both neurobots</option><option value="1">NeuroBot only</option><option value="2">NeuroBot 2 only</option></select></div>
+<div id="stats2" style="color:var(--dim)"></div>
 <div class="row"><label for="planMin">Duration (minutes)</label><input id="planMin" type="number" min="1" max="480" value="10" autocomplete="off"><button id="planGo">Start schedule</button></div>
 <table class="elo"><thead><tr><th>Phase</th><th style="text-align:left">Opponents</th><th>Time</th></tr></thead><tbody id="planRows"></tbody></table>
 <progress id="planBar" max="1" value="0"></progress><div id="planStatus">Not started.</div>
@@ -51,6 +52,7 @@ bot.tgt:   {id, x, y, v, head, e, time} last scan, or null
 bot.seen:  all scanned enemies by id
 bot.fired: {time, p, x, y} detected enemy shot (energy drop)
 bot.hitBy: {time} last time you were hit
+bot.myHit: {id, time} your last bullet that hit
 bot.log(text)  print to the bot console
 sim: time, rnd() (0..1), bots[id].alive
 Return [throttle, bodyTurn, gunTurn, firePower, radarTurn]
@@ -65,21 +67,24 @@ wrap(angle), clamp(v, a, b), D (degrees to radians), W, H, R
 
 If a bot with an endless loop freezes the page, open it with #safe
 behind the address and delete the bot.</pre></details></div>
-<div class="card" id="export"><b>Export NeuroBot: C# (Robocode Tank Royale) or JavaScript</b>
-<div class="row"><button id="csMake">Export current NeuroBot</button><select id="csFile" aria-label="Export file"></select><button id="csCopy">Copy file</button></div>
-<div id="csNote" style="color:var(--dim)">Make a folder named NeuroBot, save the files in it and add its parent folder as a bot directory in the Robocode GUI. Needs the .NET 8 SDK. NeuroBot.js is for the bot editor on this page.</div>
+<div class="card" id="export"><b>Export a bot: C# (Robocode Tank Royale) or JavaScript</b>
+<div class="row"><select id="csBot" aria-label="Bot to export"></select><button id="csMake">Export</button><select id="csFile" aria-label="Export file"></select><button id="csCopy">Copy file</button></div>
+<div id="csNote" style="color:var(--dim)">Make a folder with the same name as the .cs file, save the files in it and add its parent folder as a bot directory in the Robocode GUI. Needs the .NET 8 SDK. Neurobots are exported with their current champion. Your own bots exist in JavaScript only.</div>
 <textarea id="csCode" readonly spellcheck="false" aria-label="Exported file content" hidden></textarea></div>
 <div class="card"><div>Fitness per generation (<span style="color:#3ee6a8">best</span> / <span style="color:#6aa8ff">average</span>)</div><div id="chart"></div></div>
 <div class="card"><div>Champion brain (live)</div><div id="brain"></div></div>
-<p>Based on <a href="https://robocode.dev/articles/physics.html" style="color:#3ee6a8">Robocode Tank Royale</a> physics, collisions and scoring. Melee and chosen duels run 10 rounds; Auto and random 1v1 switch bots after every round. The network controls its own radar; the scripted bots use an auto-lock. WaveSurfer, GF Gunner and MinRisk are simplified takes on RoboWiki strategies, not ports. Simplified: inactivity drains energy after 450 turns without damage, and there is no disabled state.</p>
+<p>Based on <a href="https://robocode.dev/articles/physics.html" style="color:#3ee6a8">Robocode Tank Royale</a> physics, collisions and scoring. Melee and chosen duels run 10 rounds; Auto and random 1v1 switch bots after every round. NeuroBot controls its own radar; the other bots use an auto-lock. NeuroBot 2 starts as a wave surfer with a GuessFactor gun and learns corrections on it from Robocode-interface information only. WaveSurfer, GF Gunner and MinRisk are simplified takes on RoboWiki strategies, not ports. Simplified: inactivity drains energy after 450 turns without damage, and there is no disabled state.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/js-beautify/1.15.1/beautify.min.js"></script>
 <script src="js/csharp-template.js"></script>
+<script src="js/csharp-arena.js"></script>
 <script src="js/core.js"></script>
 <script src="js/bots.js"></script>
 <script src="js/sim.js"></script>
 <script src="js/evolution.js"></script>
+<script src="js/neurobot2.js"></script>
+<script src="js/nb2-seed.js"></script>
 <script src="js/state.js"></script>
 <script src="js/custom-bots.js"></script>
 <script src="js/storage.js"></script>
@@ -89,6 +94,7 @@ behind the address and delete the bot.</pre></details></div>
 <script src="js/export.js"></script>
 <script src="js/schedule.js"></script>
 <script src="js/backups.js"></script>
+<script src="js/arena-draw.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>
