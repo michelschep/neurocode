@@ -10,14 +10,10 @@
 <main>
 <h1>NeuroBots Arena<span id="versus"></span></h1>
 <p>Robocode-style tank battles. The green bot is a neural network that learns by evolution.</p>
-<nav class="row" id="nav"><button data-page="arena" class="on">Arena</button><button data-page="train">Training &amp; stats</button><button data-page="bots">Bots</button></nav>
+<div id="bar"><nav id="nav"><button data-page="arena" class="on">Arena</button><button data-page="train">Training</button><button data-page="bots">Bots</button></nav>
+<div id="arenaCtl"><select id="mode" aria-label="Battle mode"><option value="auto">Auto: melee + random 1v1</option><option value="melee">Melee (all bots)</option><option value="pair">Only 1v1: random pairs</option><option value="pick">Only 1v1: choose bots</option></select><button id="radar">Radar</button>
+<span id="picks" hidden><select id="botA" aria-label="First bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5">WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option></select> vs <select id="botB" aria-label="Second bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5" selected>WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option><option value="clone">NeuroBot clone</option></select></span></div></div>
 <div class="page" id="page-arena">
-<div class="row">
-<select id="mode" aria-label="Battle mode"><option value="auto">Auto: melee + random 1v1</option><option value="melee">Melee (all bots)</option><option value="pair">Only 1v1: random pairs</option><option value="pick">Only 1v1: choose bots</option></select>
-<span id="picks" hidden><select id="botA" aria-label="First bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5">WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option></select> vs <select id="botB" aria-label="Second bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5" selected>WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option><option value="clone">NeuroBot clone</option></select></span>
-
-<button id="radar">Radar</button>
-</div>
 <div id="top"><div id="left"><div id="arena"></div>
 <div class="row"><button id="pause">Pause</button><button id="next" disabled>Next turn</button><button id="restart">Restart</button></div>
 <div class="row"><label for="tps">TPS</label><input id="tps" type="range" min="1" max="300" value="30" autocomplete="off"><input id="tpsNum" type="number" min="1" max="600" value="30" aria-label="Turns per second" autocomplete="off"><button id="tpsDef">Default</button></div>
