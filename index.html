@@ -10,6 +10,14 @@
 <main>
 <h1>NeuroBots Arena<span id="versus"></span></h1>
 <p>Robocode-style tank battles. The green bot is a neural network that learns by evolution.</p>
+<nav class="row" id="nav"><button data-page="arena" class="on">Arena</button><button data-page="train">Training &amp; stats</button><button data-page="bots">Bots</button></nav>
+<div class="page" id="page-arena">
+<div class="row">
+<select id="mode" aria-label="Battle mode"><option value="auto">Auto: melee + random 1v1</option><option value="melee">Melee (all bots)</option><option value="pair">Only 1v1: random pairs</option><option value="pick">Only 1v1: choose bots</option></select>
+<span id="picks" hidden><select id="botA" aria-label="First bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5">WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option></select> vs <select id="botB" aria-label="Second bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5" selected>WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option><option value="clone">NeuroBot clone</option></select></span>
+
+<button id="radar">Radar</button>
+</div>
 <div id="top"><div id="left"><div id="arena"></div>
 <div class="row"><button id="pause">Pause</button><button id="next" disabled>Next turn</button><button id="restart">Restart</button></div>
 <div class="row"><label for="tps">TPS</label><input id="tps" type="range" min="1" max="300" value="30" autocomplete="off"><input id="tpsNum" type="number" min="1" max="600" value="30" aria-label="Turns per second" autocomplete="off"><button id="tpsDef">Default</button></div>
@@ -20,28 +28,27 @@
 <b>1v1 Elo</b>
 <table class="elo" id="eloDuel"><thead><tr><th>#</th><th>Bot</th><th>Elo</th><th>W</th><th>Games</th><th>Win%</th></tr></thead><tbody></tbody></table>
 <small id="eloNote"></small></aside></div>
-<div class="card" id="match"></div>
-<div class="card" id="statCard"></div>
-<div class="row">
-<button id="turbo">Turbo: off</button>
-<select id="mode" aria-label="Battle mode"><option value="auto">Auto: melee + random 1v1</option><option value="melee">Melee (all bots)</option><option value="pair">Only 1v1: random pairs</option><option value="pick">Only 1v1: choose bots</option></select>
-<span id="picks" hidden><select id="botA" aria-label="First bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5">WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option></select> vs <select id="botB" aria-label="Second bot"><option value="nn">NeuroBot</option><option value="0">Sitting Duck</option><option value="1">Spinner</option><option value="2">Rammer</option><option value="3">Wall Hugger</option><option value="4">Strafer</option><option value="5" selected>WaveSurfer</option><option value="6">GF Gunner</option><option value="7">MinRisk</option><option value="clone">NeuroBot clone</option></select></span>
-
-<button id="radar">Radar</button>
-<button id="reset">Reset brain</button>
 </div>
+<div class="page" id="page-train" hidden>
+<div class="card" id="stats">Loading…</div>
 <div class="card" id="planCard"><b>Training</b> <small style="color:var(--dim)">The schedule below trains the original NeuroBot.</small>
 <div class="row"><button id="train" class="on">Background training: on</button><label for="trainWho">Trains</label><select id="trainWho"><option value="both">Both neurobots</option><option value="1">NeuroBot only</option><option value="2">NeuroBot 2 only</option></select></div>
+<div class="row"><button id="turbo">Turbo: off</button><button id="reset">Reset brain</button></div>
 <div id="stats2" style="color:var(--dim)"></div>
 <div class="row"><label for="planMin">Duration (minutes)</label><input id="planMin" type="number" min="1" max="480" value="10" autocomplete="off"><button id="planGo">Start schedule</button></div>
 <table class="elo"><thead><tr><th>Phase</th><th style="text-align:left">Opponents</th><th>Time</th></tr></thead><tbody id="planRows"></tbody></table>
 <progress id="planBar" max="1" value="0"></progress><div id="planStatus">Not started.</div>
 <table class="elo" id="planBench"></table>
-<small style="color:var(--dim)">Keep this page visible: training stops while the tab is hidden, and the timer waits. The arena runs less smoothly during a scheduled training.</small></div>
+<small style="color:var(--dim)">Keep the browser tab visible: training stops while it is hidden, and the timer waits. Switching between Arena, Training and Bots is fine. The arena runs less smoothly during a scheduled training.</small></div>
+<div class="card"><div>Fitness per generation (<span style="color:#3ee6a8">best</span> / <span style="color:#6aa8ff">average</span>)</div><div id="chart"></div></div>
+<div class="card"><div>Champion brain (live)</div><div id="brain"></div></div>
+<div class="card" id="match"></div>
+<div class="card" id="statCard"></div>
 <div class="card" id="backupCard"><b>Brain backups</b>
 <div class="row"><select id="bkList" aria-label="Brain backup"></select><button id="bkRestore">Restore</button><button id="bkNow">Back up now</button></div>
 <small style="color:var(--dim)" id="bkStatus">A backup is made when the page opens and before a schedule, reset or restore. The six newest are kept, always including the highest generation.</small></div>
-<div class="card" id="stats">Loading…</div>
+</div>
+<div class="page" id="page-bots" hidden>
 <div class="card" id="editor"><b>Bot editor</b>
 <div class="row"><select id="edBot" aria-label="Bot to view"></select><input id="edName" aria-label="Bot name" maxlength="18"></div>
 <textarea id="edCode" spellcheck="false" autocapitalize="off" autocorrect="off" aria-label="Bot code"></textarea>
@@ -71,8 +78,7 @@ behind the address and delete the bot.</pre></details></div>
 <div class="row"><select id="csBot" aria-label="Bot to export"></select><button id="csMake">Export</button><select id="csFile" aria-label="Export file"></select><button id="csCopy">Copy file</button></div>
 <div id="csNote" style="color:var(--dim)">Make a folder with the same name as the .cs file, save the files in it and add its parent folder as a bot directory in the Robocode GUI. Needs the .NET 8 SDK. Neurobots are exported with their current champion. Your own bots exist in JavaScript only.</div>
 <textarea id="csCode" readonly spellcheck="false" aria-label="Exported file content" hidden></textarea></div>
-<div class="card"><div>Fitness per generation (<span style="color:#3ee6a8">best</span> / <span style="color:#6aa8ff">average</span>)</div><div id="chart"></div></div>
-<div class="card"><div>Champion brain (live)</div><div id="brain"></div></div>
+</div>
 <p>Based on <a href="https://robocode.dev/articles/physics.html" style="color:#3ee6a8">Robocode Tank Royale</a> physics, collisions and scoring. Melee and chosen duels run 10 rounds; Auto and random 1v1 switch bots after every round. NeuroBot controls its own radar; the other bots use an auto-lock. NeuroBot 2 starts as a wave surfer with a GuessFactor gun and learns corrections on it from Robocode-interface information only. WaveSurfer, GF Gunner and MinRisk are simplified takes on RoboWiki strategies, not ports. Simplified: inactivity drains energy after 450 turns without damage, and there is no disabled state.</p>
 </main>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/p5.js/1.9.4/p5.min.js"></script>

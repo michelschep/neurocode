@@ -16,7 +16,7 @@ function saveBot(){const name=cleanName($('edName').value),code=$('edCode').valu
   if(i<0)custom.list.push({name,code});else custom.list[i]={name,code};
   delete arenaMem[name];install({t:Date.now(),list:custom.list});saveBots();refreshBots();fillEditor(name);$('edStatus').textContent='Saved. '+name+' now fights in the arena.';return name}
 $('edBot').onchange=openBot;$('edSave').onclick=saveBot;
-$('edTest').onclick=()=>{const name=saveBot();if(!name)return;$('mode').value='pick';$('picks').hidden=false;$('botA').value='nn';$('botB').value=String(SCRIPTS.findIndex(s=>s.name===name));newBattle();$('versus').scrollIntoView({behavior:'smooth'})};
+$('edTest').onclick=()=>{const name=saveBot();if(!name)return;$('mode').value='pick';$('picks').hidden=false;$('botA').value='nn';$('botB').value=String(SCRIPTS.findIndex(s=>s.name===name));newBattle();showPage('arena');$('versus').scrollIntoView({behavior:'smooth'})};
 let delArmed=0;$('edDel').onclick=()=>{if(Date.now()-delArmed>3000){delArmed=Date.now();$('edDel').textContent='Tap again to delete';setTimeout(()=>$('edDel').textContent='Delete',3000);return}delArmed=0;$('edDel').textContent='Delete';
   const name=$('edBot').value.slice(2);install({t:Date.now(),list:custom.list.filter(c=>c.name!==name)});saveBots();refreshBots();fillEditor()};
 $('edCode').onkeydown=e=>{if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const t=e.target;t.setRangeText('  ',t.selectionStart,t.selectionEnd,'end')}};

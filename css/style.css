@@ -10,6 +10,7 @@ button.on{background:var(--acc);color:#06251a;border-color:var(--acc)}
 .card{background:var(--card);border-radius:10px;padding:10px;margin:8px 0}
 canvas{display:block;max-width:100%;border-radius:8px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+#nav button{flex:1 1 auto;max-width:220px}
 #versus{color:var(--ink);font-weight:400}
 #left{flex:1 1 520px;min-width:0}#left #arena{width:100%}#botbtns button{border-width:2px;padding:6px 10px}#botbtns button.sel{background:#2b3747}#botbtns button:disabled{text-decoration:line-through;border-color:#2b3747!important}#conBody{white-space:pre-wrap;font-size:12px;max-height:240px;overflow:auto;margin:0}#tpsNum{width:74px;background:var(--card);color:var(--ink);border:1px solid #2b3747;border-radius:8px;font:inherit;padding:8px}#tps{flex:1 1 140px}button:disabled{opacity:.4}
 #top{display:flex;flex-wrap:wrap;gap:8px;align-items:flex-start}#side{flex:1 1 300px;margin:0;overflow-x:auto}.elo{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums;margin:8px 0}.elo th,.elo td{text-align:right;padding:4px 3px;border-bottom:1px solid #2b3747}.elo th:nth-child(2),.elo td:nth-child(2){text-align:left}#side small{color:var(--dim)}

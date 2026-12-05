@@ -1,4 +1,7 @@
 /* ---- Battle view: controls and bot console, after the Robocode GUI ---- */
+/* pages are views of one running program, so battles and training continue while you switch */
+function showPage(name){for(const p of document.querySelectorAll('.page'))p.hidden=p.id!=='page-'+name;for(const b of $('nav').children)b.classList.toggle('on',b.dataset.page===name);window.dispatchEvent(new Event('resize'))}
+for(const b of $('nav').children)b.onclick=()=>showPage(b.dataset.page);
 var paused=false,tps=30,sel=null,tab='console';
 function setTps(v){tps=clamp(Math.round(+v)||30,1,600);$('tps').value=tps;$('tpsNum').value=tps}
 $('tps').oninput=e=>setTps(e.target.value);$('tpsNum').onchange=e=>setTps(e.target.value);$('tpsDef').onclick=()=>setTps(30);
